@@ -5,12 +5,12 @@ import { PageIntro, DocsPager } from "@/components/docs/DocsPrimitives";
 import { useI18n } from "@/lib/i18n";
 
 const guides = [
-  { slug: "define-graph", fn: "defineGraph()", pkg: "@langgraph/toolkit", purpose: "Create a typed graph definition with inferred entry and explicit safety." },
-  { slug: "node", fn: "node()", pkg: "@langgraph/toolkit", purpose: "Bind a state function with label, tools, intent, and gate metadata." },
-  { slug: "edge", fn: "edge()", pkg: "@langgraph/toolkit", purpose: "Connect nodes while emitting a named step trace." },
-  { slug: "parallel", fn: "parallel()", pkg: "@langgraph/toolkit", purpose: "Dispatch independent branches and reduce results predictably." },
-  { slug: "create-mcp-gateway", fn: "createMcpGateway()", pkg: "@langgraph/toolkit-mcp", purpose: "Resolve credentials asynchronously and connect to an MCP server." },
-  { slug: "checkpoint", fn: "checkpointer.get()", pkg: "@langgraph/toolkit", purpose: "Persist and resume state across human approval or process boundaries." },
+  { slug: "define-graph", fn: "defineGraph()", pkg: "@langgraph-toolkit/core", purpose: "Create a typed graph definition with inferred entry and explicit safety." },
+  { slug: "node", fn: "node()", pkg: "@langgraph-toolkit/core", purpose: "Bind a state function with label, tools, intent, and gate metadata." },
+  { slug: "edge", fn: "edge()", pkg: "@langgraph-toolkit/core", purpose: "Connect nodes while emitting a named step trace." },
+  { slug: "parallel", fn: "parallel()", pkg: "@langgraph-toolkit/core", purpose: "Dispatch independent branches and reduce results predictably." },
+  { slug: "create-mcp-gateway", fn: "createMcpGateway()", pkg: "@langgraph-toolkit/mcp", purpose: "Resolve credentials asynchronously and connect to an MCP server." },
+  { slug: "checkpoint", fn: "checkpointer.get()", pkg: "@langgraph-toolkit/core", purpose: "Persist and resume state across human approval or process boundaries." },
 ];
 
 export default function Guides() {

@@ -2,7 +2,7 @@
 import { PageIntro, CodeBlock, Callout, DataTable, DocsPager } from "@/components/docs/DocsPrimitives";
 import { useI18n } from "@/lib/i18n";
 
-const providerCode = `import { GraphRegistry } from "@langgraph/toolkit";\nimport { databaseChatGraph } from "@langgraph/toolkit/examples/database-chat";\n\nconst registry = new GraphRegistry();\nregistry.add(databaseChatGraph);`;
+const providerCode = `import { GraphRegistry } from "@langgraph-toolkit/core";\nimport { databaseChatGraph } from "@langgraph-toolkit/core/examples/database-chat";\n\nconst registry = new GraphRegistry();\nregistry.add(databaseChatGraph);`;
 
 export default function Providers() {
   const { copy } = useI18n();

@@ -46,7 +46,7 @@ const localizedNarratives: Record<string, Partial<Record<Locale, GuideNarrative>
 };
 
 const details: Record<string, GuideDetailData> = {
-  "define-graph": { title: "defineGraph()", pkg: "@langgraph/toolkit", goal: "Define the contract and execution topology once, then compile it for any provider.", prerequisites: "A state type, input and output schemas, and at least one node.", code: `import { GraphRegistry, defineGraph, edge, node, safety } from "@langgraph/toolkit";
+  "define-graph": { title: "defineGraph()", pkg: "@langgraph-toolkit/core", goal: "Define the contract and execution topology once, then compile it for any provider.", prerequisites: "A state type, input and output schemas, and at least one node.", code: `import { GraphRegistry, defineGraph, edge, node, safety } from "@langgraph-toolkit/core";
 
 interface ChatState {
   question: string;
@@ -76,7 +76,7 @@ const result = await registry.run(
   { threadId: "thread-01" },
 );
 console.log(result.output.answer);`, output: "A typed GraphDefinition with an explicit input boundary, output boundary, entry edge, and terminal edge.", failure: "Compilation rejects dangling nodes, invalid routes, or a missing convergence declaration." },
-  node: { title: "node()", pkg: "@langgraph/toolkit", goal: "Attach runtime behavior and trace metadata to one state transition.", prerequisites: "A NodeContext contract and a state transition function.", code: `import { GraphRegistry, defineGraph, edge, node } from "@langgraph/toolkit";
+  node: { title: "node()", pkg: "@langgraph-toolkit/core", goal: "Attach runtime behavior and trace metadata to one state transition.", prerequisites: "A NodeContext contract and a state transition function.", code: `import { GraphRegistry, defineGraph, edge, node } from "@langgraph-toolkit/core";
 
 interface RetrieveState { query: string; rows: string[]; }
 
@@ -101,7 +101,7 @@ const registry = new GraphRegistry();
 registry.register(definition);
 const result = await registry.run("database-chat", { query: "active projects", rows: [] }, { threadId: "thread-01" });
 console.log(result.output.rows);`, output: "A node with typed context, label, risk, tool, and stream metadata.", failure: "A node without a declared route or incompatible state result fails at compile time." },
-  edge: { title: "edge()", pkg: "@langgraph/toolkit", goal: "Connect transitions and expose a readable edge label in the event stream.", prerequisites: "Two registered node ids and a graph definition.", code: `import { GraphRegistry, defineGraph, edge, node } from "@langgraph/toolkit";
+  edge: { title: "edge()", pkg: "@langgraph-toolkit/core", goal: "Connect transitions and expose a readable edge label in the event stream.", prerequisites: "Two registered node ids and a graph definition.", code: `import { GraphRegistry, defineGraph, edge, node } from "@langgraph-toolkit/core";
 
 interface State { records: string[]; answer: string | null; }
 const retrieve = node<State>(async () => ({ records: ["one"] }), { label: "Retrieve", risk: "read" });
@@ -122,7 +122,7 @@ const definition = defineGraph<State>({
 const registry = new GraphRegistry();
 registry.register(definition);
 await registry.run("records-answer", { records: [], answer: null }, { threadId: "thread-01" });`, output: "A named edge event between node_end and node_start.", failure: "Unknown node ids and ambiguous terminal routes are rejected during compilation." },
-  parallel: { title: "fan-out branches", pkg: "@langgraph/toolkit", goal: "Fan out independent work through multiple outgoing edges while keeping the join explicit.", prerequisites: "Independent branches, a shared state contract, and a join node.", code: `import { GraphRegistry, defineGraph, edge, node } from "@langgraph/toolkit";
+  parallel: { title: "fan-out branches", pkg: "@langgraph-toolkit/core", goal: "Fan out independent work through multiple outgoing edges while keeping the join explicit.", prerequisites: "Independent branches, a shared state contract, and a join node.", code: `import { GraphRegistry, defineGraph, edge, node } from "@langgraph-toolkit/core";
 
 interface State { schema: string[]; policy: string[]; plan: string | null; }
 const start = node<State>(async () => ({}), { label: "Fan out", risk: "read" });
@@ -149,7 +149,7 @@ const registry = new GraphRegistry();
 registry.register(definition);
 const result = await registry.run("parallel-discovery", { schema: [], policy: [], plan: null }, { threadId: "thread-01" });
 console.log(result.output.plan);`, output: "Parallel branch events followed by one joined state transition.", failure: "Dependent branches must be sequenced or declare their dependency explicitly." },
-  "create-mcp-gateway": { title: "createMcpGateway()", pkg: "@langgraph/toolkit-mcp", goal: "Connect to an MCP server while resolving secrets only at connection time.", prerequisites: "A transport declaration and an async credential source.", code: `import { createMcpGateway, fromMcpCredentials, type McpRequestContext } from "@langgraph/toolkit-mcp";
+  "create-mcp-gateway": { title: "createMcpGateway()", pkg: "@langgraph-toolkit/mcp", goal: "Connect to an MCP server while resolving secrets only at connection time.", prerequisites: "A transport declaration and an async credential source.", code: `import { createMcpGateway, fromMcpCredentials, type McpRequestContext } from "@langgraph-toolkit/mcp";
 
 interface SecretStore { mcpHeaders(tenantId: string): Promise<Record<string, string>>; }
 const secretStore: SecretStore = { mcpHeaders: async (tenantId) => ({ "x-tenant-id": tenantId }) };
@@ -166,7 +166,7 @@ const tools = await gateway.listTools();
 const result = await gateway.callTool("execute_query", { sql: "select 1" });
 await gateway.close();
 console.log(tools.map((tool) => tool.name), result.isError);`, output: "A lifecycle-managed gateway with discovered tools and resources.", failure: "Connection, policy, or tool errors become typed McpError values." },
-  checkpoint: { title: "checkpoint + resume", pkg: "@langgraph/toolkit", goal: "Resume a paused graph without reconstructing state by hand.", prerequisites: "A thread id, checkpointer, and typed human response.", code: `import { GraphRegistry, MemoryCheckpointer, defineGraph, edge, node } from "@langgraph/toolkit";
+  checkpoint: { title: "checkpoint + resume", pkg: "@langgraph-toolkit/core", goal: "Resume a paused graph without reconstructing state by hand.", prerequisites: "A thread id, checkpointer, and typed human response.", code: `import { GraphRegistry, MemoryCheckpointer, defineGraph, edge, node } from "@langgraph-toolkit/core";
 
 interface State { question: string; answer: string | null; }
 const approval = node<State>(async () => ({ answer: "approved" }), { label: "Approval", risk: "dangerous" });

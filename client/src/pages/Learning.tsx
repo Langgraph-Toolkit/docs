@@ -25,10 +25,10 @@ const moduleBodies: Record<Locale, string[]> = {
 
 const providerCode: Record<Framework, string> = {
   Core: `import { databaseChatGraph } from "./graph";\n\nconst result = await databaseChatGraph.run(input, {\n  threadId: "course-core-01",\n  actor: { id: "user-01", tier: "pro" },\n});`,
-  Express: `import express from "express";\nimport { createExpressGraphHandler } from "@langgraph/adapter-express";\nimport { databaseChatGraph } from "./graph";\n\nconst app = express();\napp.post("/database-chat", createExpressGraphHandler({ graph: databaseChatGraph, stream: true }));`,
-  Fastify: `import Fastify from "fastify";\nimport { registerFastifyGraph } from "@langgraph/adapter-fastify";\nimport { databaseChatGraph } from "./graph";\n\nconst app = Fastify();\nawait registerFastifyGraph(app, { path: "/database-chat", graph: databaseChatGraph, stream: true });`,
-  NestJS: `import { Module } from "@nestjs/common";\nimport { LanggraphModule } from "@langgraph/adapter-nestjs";\nimport { databaseChatGraph } from "./graph";\n\n@Module({ imports: [LanggraphModule.register({ graphs: [databaseChatGraph] })] })\nexport class DatabaseChatModule {}`,
-  StruxJS: `import { StruxModule } from "@struxjs/core";\nimport { LanggraphProvider } from "@langgraph/adapter-struxjs";\nimport { databaseChatGraph } from "./graph";\n\nexport const databaseChat = StruxModule.create({\n  providers: [LanggraphProvider.forGraph(databaseChatGraph)],\n});`,
+  Express: `import express from "express";\nimport { createExpressGraphHandler } from "@langgraph-toolkit/adapter-express";\nimport { databaseChatGraph } from "./graph";\n\nconst app = express();\napp.post("/database-chat", createExpressGraphHandler({ graph: databaseChatGraph, stream: true }));`,
+  Fastify: `import Fastify from "fastify";\nimport { registerFastifyGraph } from "@langgraph-toolkit/adapter-fastify";\nimport { databaseChatGraph } from "./graph";\n\nconst app = Fastify();\nawait registerFastifyGraph(app, { path: "/database-chat", graph: databaseChatGraph, stream: true });`,
+  NestJS: `import { Module } from "@nestjs/common";\nimport { LanggraphModule } from "@langgraph-toolkit/adapter-nestjs";\nimport { databaseChatGraph } from "./graph";\n\n@Module({ imports: [LanggraphModule.register({ graphs: [databaseChatGraph] })] })\nexport class DatabaseChatModule {}`,
+  StruxJS: `import { StruxModule } from "@struxjs/core";\nimport { LanggraphProvider } from "@langgraph-toolkit/adapter-struxjs";\nimport { databaseChatGraph } from "./graph";\n\nexport const databaseChat = StruxModule.create({\n  providers: [LanggraphProvider.forGraph(databaseChatGraph)],\n});`,
 };
 
 function readFrameworkFromUrl(): Framework {

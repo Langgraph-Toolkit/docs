@@ -2,7 +2,7 @@
 
 This repository contains the multilingual documentation site for **Langgraph-Toolkit**. The site explains the API-first, type-safe, resource-oriented graph runtime and its backend adapters for Express, Fastify, NestJS, and StruxJS.
 
-The display name is **Langgraph-Toolkit**. Package identifiers such as `@langgraph/toolkit`, `@langgraph/toolkit-mcp`, and `@langgraph/adapter-*` remain unchanged because they are technical npm identifiers.
+The display name is **Langgraph-Toolkit**. Package identifiers such as `@langgraph-toolkit/core`, `@langgraph-toolkit/mcp`, and `@langgraph/adapter-*` remain unchanged because they are technical npm identifiers.
 
 ## Run locally
 
