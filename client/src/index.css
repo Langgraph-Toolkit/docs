@@ -1,0 +1,90 @@
+/* Signal Archive style reminder: light technical editorial, Signal Verdigris accent, no neon dashboard clutter. */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+:root {
+  --primary: #0e7c70;
+  --primary-foreground: #effaf8;
+  --secondary: oklch(0.94 0.018 165);
+  --secondary-foreground: oklch(0.32 0.025 220);
+  --muted: oklch(0.94 0.01 165);
+  --muted-foreground: oklch(0.48 0.025 220);
+  --accent: oklch(0.92 0.045 165);
+  --accent-foreground: oklch(0.24 0.03 220);
+  --destructive: oklch(0.58 0.16 35);
+  --destructive-foreground: #fff8f4;
+  --radius: 0.2rem;
+  --background: oklch(0.975 0.006 165);
+  --foreground: oklch(0.24 0.03 220);
+  --card: oklch(0.995 0.003 165);
+  --card-foreground: oklch(0.24 0.03 220);
+  --popover: oklch(0.995 0.003 165);
+  --popover-foreground: oklch(0.24 0.03 220);
+  --border: oklch(0.86 0.018 165);
+  --input: oklch(0.86 0.018 165);
+  --ring: oklch(0.55 0.13 165);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { scroll-behavior: smooth; }
+  body {
+    @apply bg-background text-foreground;
+    margin: 0;
+    font-family: "DM Sans", sans-serif;
+    background-image: linear-gradient(rgba(20,36,45,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(20,36,45,.025) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+  button:not(:disabled), a[href] { cursor: pointer; }
+  ::selection { background: #bfe4de; color: #14242d; }
+}
+
+@layer components {
+  .docs-display { font-family: "Barlow Condensed", sans-serif; letter-spacing: -0.025em; }
+  .docs-mono { font-family: "JetBrains Mono", monospace; }
+  .section-kicker { font-family: "JetBrains Mono", monospace; font-size: .67rem; letter-spacing: .13em; text-transform: uppercase; color: #0e7c70; }
+  .docs-link { color: #0e7c70; text-decoration: underline; text-decoration-color: rgba(14,124,112,.3); text-underline-offset: 3px; transition: color 160ms ease, text-decoration-color 160ms ease; }
+  .docs-link:hover { color: #d86b39; text-decoration-color: #d86b39; }
+  .docs-prose p { max-width: 70ch; line-height: 1.72; color: #53676c; }
+  .docs-prose h2, .docs-prose h3 { scroll-margin-top: 96px; }
+  .inline-code { border: 1px solid #d5e1df; background: #e9f0ee; padding: 2px 5px; font-family: "JetBrains Mono", monospace; font-size: .78em; color: #0e7c70; }
+  .code-keyword { color: #8bd8cc; }
+  .code-string { color: #e9be8c; }
+  .code-number { color: #d7a0c7; }
+  .code-comment { color: #6f9290; }
+  .trace-card, .metric-card { position: relative; overflow: hidden; border: 1px solid #d5e1df; background: rgba(255,255,255,.58); padding: 1rem 1rem 1rem 1.15rem; }
+  .trace-card::before, .metric-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: #0e7c70; }
+  .trace-card::after, .metric-card::after { content: ""; position: absolute; right: 10px; top: 10px; width: 26px; height: 1px; background: #c5d7d3; box-shadow: 0 5px 0 #c5d7d3, 0 10px 0 #c5d7d3; }
+  .trace-card p, .metric-card p { font-size: .78rem; }
+  .callout { border-left: 3px solid #0e7c70; background: #e9f5f2; padding: 1rem 1.1rem; }
+  .callout-orange { border-left-color: #d86b39; background: #fff5ef; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+}
