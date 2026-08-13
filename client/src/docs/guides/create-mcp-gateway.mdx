@@ -1,0 +1,52 @@
+---
+slug: guide-create-mcp-gateway
+route: /guides/create-mcp-gateway
+section: api
+order: 140
+parent: guides-index
+title: createMcpGateway
+description: Connect to Streamable HTTP MCP with async credentials resolved from environment, a secret store, or caller code.
+keywords:
+  [
+    MCP,
+    createMcpGateway,
+    fromMcpEnv,
+    fromMcpCredentials,
+    async credentials,
+    API key,
+  ]
+---
+
+# createMcpGateway
+
+## Goal
+
+Keep credentials at connection time and keep graph code dependent on `McpGateway`, not an SDK client.
+
+```ts
+import {
+  createMcpGateway,
+  fromMcpEnv,
+  type McpGateway,
+} from "@langgraph-toolkit/mcp";
+
+const gateway: McpGateway = await createMcpGateway(
+  {
+    name: "database",
+    transport: {
+      kind: "streamable-http",
+      url: process.env.DATABASE_MCP_URL ?? "http://localhost:3001/mcp",
+    },
+    credentials: fromMcpEnv({
+      Authorization: { name: "DATABASE_MCP_TOKEN", target: "header" },
+    }),
+    allowedTools: ["get_schema", "execute_query"],
+  },
+  { tenantId: "tenant-01", threadId: "thread-01" }
+);
+
+console.log((await gateway.listTools()).map(tool => tool.name));
+await gateway.close();
+```
+
+For database-backed credentials, replace `fromMcpEnv(...)` with `fromMcpCredentials(async (context) => ({ headers: await secretStore.headersFor(context.tenantId) }))`.

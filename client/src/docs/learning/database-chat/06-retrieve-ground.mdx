@@ -1,0 +1,89 @@
+---
+slug: learning-database-chat-06-retrieve-ground
+route: /learning/database-chat/06-retrieve-ground
+section: learning
+order: 250
+parent: database-chat-index
+title: 06. Retrieve through MCP and ground the answer
+description: Execute only the validated query through the typed MCP tool, then persist rows, citations, query results, errors, and audit metadata.
+keywords:
+  [
+    learning,
+    database-chat,
+    retrieve,
+    ground,
+    citations,
+    audit,
+    query result,
+    MCP,
+    execute_query,
+    typed tool,
+  ]
+aliases: [retrieval, grounding, citations, evidence, query results, audit trail]
+source: examples/database-chat/tools.ts, examples/database-chat/nodes.ts, packages/mcp/src/index.ts
+---
+
+# 06. Retrieve through MCP and ground the answer
+
+## Purpose
+
+Retrieval is the only node that executes the query. It receives a validated `DatabaseQueryPlan`, calls the typed `execute_query` tool, and stores structured evidence for `compose`.
+
+## Source map
+
+- `tools.ts` validates `ExecuteQueryArgs` and normalizes the MCP result into `DatabaseQueryResult`.
+- `nodes.ts` calls the tool from `retrieve`, adds `queryResults`, `rows`, `citations`, and `audit`, and emits a typed error on failure.
+- `packages/mcp/src/index.ts` enforces the server tool allow-list before transport execution.
+
+## Create and call the real typed tool
+
+```ts
+import type { McpGateway } from "@langgraph-toolkit/mcp";
+import { createExecuteQueryTool } from "../../../../../../examples/database-chat/tools.js";
+import type {
+  DatabaseChatGlobal,
+  DatabaseChatState,
+  DatabaseQueryResult,
+} from "../../../../../../examples/database-chat/types.js";
+
+export async function retrieveValidatedRows(
+  database: McpGateway,
+  global: DatabaseChatGlobal,
+  state: DatabaseChatState
+): Promise<DatabaseQueryResult> {
+  if (state.plan === undefined || state.validation?.allowed !== true) {
+    throw new Error("A validated query plan is required before retrieval");
+  }
+
+  const executeQueryTool = createExecuteQueryTool(database, global);
+  return executeQueryTool.execute({
+    queryId: state.plan.queryId,
+    query: state.question,
+    table: state.plan.table,
+    limit: global.maxRows,
+    sql: state.validation.normalizedSql,
+  });
+}
+```
+
+## Convert rows into grounded answer evidence
+
+```ts
+const result = await retrieveValidatedRows(database, global, state);
+const citations = result.rows.map(
+  row => `${result.datasource}:${result.queryId}:${row.id}`
+);
+const groundedText =
+  result.rows.length === 0
+    ? "I could not find an approved database record for that question."
+    : result.rows.map(row => `${row.title}: ${row.body}`).join(" ");
+
+console.log({
+  groundedText,
+  citations,
+  rowCount: result.rowCount,
+  truncated: result.truncated,
+});
+```
+
+Expected signal: the final answer can be traced to structured rows and citations. If the MCP call fails, the graph produces `datasource_unavailable` and does not invent a result. Continue to [07. Pause for typed human approval](/learning/database-chat/07-approval).

@@ -1,0 +1,71 @@
+---
+slug: providers
+route: /providers
+section: start
+order: 20
+title: Bind a model without binding the graph to a vendor
+description: Configure tier aliases, Hugging Face, OpenAI-compatible endpoints, model policy, and token metering at the host boundary.
+keywords:
+  [
+    providers,
+    models,
+    multi-model,
+    Hugging Face,
+    open source,
+    Ollama,
+    vLLM,
+    tier,
+    token budget,
+    API key,
+  ]
+aliases: [model selection, open-source models, HF, fal.ai, multiple models]
+source: packages/core/src/providers.ts, packages/core/src/types.ts
+---
+
+# Bind a model without binding the graph to a vendor
+
+Nodes request a tier alias such as `cheap` or `strong`. The host maps that alias to a provider configuration.
+
+```ts
+import {
+  ToolkitModelRegistry,
+  planTierResolver,
+  type LLMProviderConfig,
+} from "@langgraph-toolkit/core";
+
+const tiers: Record<string, LLMProviderConfig> = {
+  cheap: {
+    driver: "huggingface",
+    model: "HuggingFaceTB/SmolLM3-3B",
+    apiKey: process.env.HF_TOKEN,
+    provider: "auto",
+    maxTokens: 256,
+  },
+  strong: {
+    driver: "openai-compatible",
+    model: "Qwen/Qwen2.5-72B-Instruct",
+    baseURL: "https://router.huggingface.co/v1",
+    apiKey: process.env.HF_TOKEN,
+    maxTokens: 512,
+  },
+};
+
+const models = new ToolkitModelRegistry({
+  tiers,
+  meter: (tier, usage) => console.info({ tier, usage }),
+});
+const resolveTier = planTierResolver({ free: { strong: "cheap" }, pro: {} });
+const provider = models.tier(
+  resolveTier(
+    { id: "actor-1", claims: { plan: "free" } },
+    { tier: "strong" },
+    "database-chat"
+  )
+);
+const result = await provider.chat([
+  { role: "user", content: "Summarize one row." },
+]);
+console.log(result.content);
+```
+
+`HF_TOKEN` is runtime configuration. It is never placed in a graph node or committed to source. Replace the provider configuration with Ollama, vLLM, TGI, LiteLLM, or another OpenAI-compatible endpoint without rewriting the graph.

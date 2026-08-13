@@ -1,0 +1,64 @@
+---
+slug: guide-parallel
+route: /guides/parallel
+section: api
+order: 130
+parent: guides-index
+title: parallel and converge
+description: Fan out independent work, reduce results, and terminate retries with an explicit convergence boundary.
+keywords: [parallel, fan-out, converge, reducer, dependency graph]
+---
+
+# parallel and converge
+
+## Goal
+
+Use parallel execution only when branches do not depend on one another.
+
+```ts
+import {
+  converge,
+  defineGraph,
+  edge,
+  node,
+  reducedValue,
+} from "@langgraph-toolkit/core";
+
+interface State {
+  values: number[];
+  attempts: number;
+}
+interface Input {
+  values: number[];
+}
+const graph = defineGraph<State, Input, State>({
+  name: "parallel-reduce",
+  state: {
+    values: reducedValue<number[]>([], (previous, next) => [
+      ...previous,
+      ...next,
+    ]),
+    attempts: 0,
+  },
+  schemas: {},
+  nodes: {
+    split: node(async ({ input }) => ({ values: input.values }), {
+      label: "Split values",
+    }),
+    reduce: node(
+      async ({ state }) => ({
+        values: [state.values.reduce((sum, value) => sum + value, 0)],
+      }),
+      { label: "Reduce values" }
+    ),
+  },
+  edges: [
+    edge("split", "reduce", "Branches ready"),
+    edge("reduce", "END", "Converged"),
+  ],
+  converge: converge<State>("attempts", 3),
+});
+const output = await graph.run({ values: [1, 2, 3] });
+```
+
+Declare reducers for concurrent writes. A dependency graph is needed before adding a dispatcher that can run branches concurrently.

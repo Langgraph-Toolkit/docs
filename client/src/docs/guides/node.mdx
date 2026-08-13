@@ -1,0 +1,47 @@
+---
+slug: guide-node
+route: /guides/node
+section: api
+order: 110
+parent: guides-index
+title: node
+description: Add a typed execution step with state, input, global configuration, variables, labels, and a tier binding.
+keywords: [node, NodeFunction, context, tier, label, tool call]
+---
+
+# node
+
+## Goal
+
+Keep one node responsible for one observable state transition.
+
+```ts
+import { defineGraph, node } from "@langgraph-toolkit/core";
+
+interface State {
+  question: string;
+  answer: string;
+}
+interface Input {
+  question: string;
+}
+
+const answerNode = node<State, Input>(
+  async ({ input, global, variables }) => ({
+    answer: `${global.prefix}: ${input.question} #${variables.requestCount}`,
+  }),
+  { label: "Compose answer", tier: "strong" }
+);
+const graph = defineGraph<State, Input, State>({
+  name: "typed-node",
+  state: { question: "", answer: "" },
+  schemas: {},
+  nodes: { answer: answerNode },
+  edges: [{ from: "answer", to: "END", label: "Complete" }],
+  variables: { requestCount: 1 },
+  global: { prefix: "Answer" },
+});
+const result = await graph.run({ question: "What is a node?" });
+```
+
+External databases and models belong behind typed context or MCP gateways, not inside a backend adapter import.

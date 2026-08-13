@@ -1,0 +1,37 @@
+---
+slug: adding-an-mdx-page
+route: /contributors/adding-an-mdx-page
+section: contributors
+order: 61
+title: Add an MDX page
+description: Add one frontmatter-first MDX file and let the docs registry generate its route, navigation, search entry, breadcrumb, and adjacent links.
+keywords: [contributors, MDX, frontmatter, route, sidebar, search, pager]
+aliases: [add docs page, contributor docs, new MDX page]
+source: vite.config.ts, client/src/lib/docsContent.ts
+parent: contributors-index
+related: [contributor, contributors, add docs page, documentation contribution]
+---
+
+# Add an MDX page
+
+Create a file under `client/src/docs/` with a unique `slug`, a stable `route`, a section, an order, a title, a description, and searchable keywords. The Vite manifest plugin scans the tree at startup and build time, so no route component or sidebar edit is required.
+
+```mdx
+---
+slug: interrupt-guide
+route: /concepts/interrupt
+section: concepts
+order: 12
+title: Interrupt and resume
+description: Pause a graph, inspect typed state, and resume with a human answer.
+keywords: [interrupt, resume, human-in-the-loop, checkpoint]
+aliases: [pause graph, HITL, ask answer]
+source: packages/core/src/types.ts, examples/database-chat/test.ts
+---
+
+# Interrupt and resume
+
+Explain the contract, show the complete typed call, and link to the next concept.
+```
+
+Run `npm run check` and `npm run build`. The generated registry validates the frontmatter shape and exposes the new page to the dynamic route, sidebar, search index, breadcrumbs, and pager.

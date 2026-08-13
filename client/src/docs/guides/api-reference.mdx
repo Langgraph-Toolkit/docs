@@ -1,0 +1,225 @@
+---
+slug: guide-api-reference
+route: /guides/api-reference
+section: api
+order: 100
+parent: guides-index
+title: Complete API reference
+description: Complete typed API map for core, MCP, community providers, checkpointers and backend adapters.
+keywords:
+  [
+    API reference,
+    core,
+    MCP,
+    community,
+    Hugging Face,
+    checkpointer,
+    Express,
+    Fastify,
+    NestJS,
+    StruxJS,
+    ToolkitRuntime,
+  ]
+---
+
+# Complete API reference
+
+## Purpose
+
+This page is the entry point for the complete public API. Each symbol below is exported from a package entrypoint, has a typed declaration in the published `dist` output, and is intended to be imported through an `@langgraph-toolkit/*` package alias. Domain examples should depend on these contracts instead of deep relative paths.
+
+## Core graph construction
+
+| Export | Package | Responsibility |
+| --- | --- | --- |
+| `defineGraph` | `@langgraph-toolkit/core` | Declare state, input, output, nodes and graph metadata. |
+| `node` | `@langgraph-toolkit/core` | Define a typed node with context, output and optional gate. |
+| `edge` | `@langgraph-toolkit/core` | Connect nodes with an optional step label. |
+| `conditional` | `@langgraph-toolkit/core` | Route to a target selected by a typed resolver. |
+| `converge` | `@langgraph-toolkit/core` | Join parallel branches at a named node. |
+| `schema` | `@langgraph-toolkit/core` | Declare runtime validation for a state or contract field. |
+| `gate` | `@langgraph-toolkit/core` | Enforce permission, tier, budget or business rules before execution. |
+| `safety` | `@langgraph-toolkit/core` | Declare a safety boundary for a graph or node. |
+| `tier` | `@langgraph-toolkit/core` | Describe model or execution tier requirements. |
+| `stepLabel` | `@langgraph-toolkit/core` | Attach human-readable stream labels to graph transitions. |
+| `tool` | `@langgraph-toolkit/core` | Declare a typed tool call contract. |
+| `intent` | `@langgraph-toolkit/core` | Declare a typed intent analysis contract. |
+| `compile` | `@langgraph-toolkit/core` | Validate and compile a graph definition. |
+| `attachExecutor` | `@langgraph-toolkit/core` | Attach run and stream execution to a compiled graph. |
+| `buildGraph` | `@langgraph-toolkit/core` | Alias for executor attachment used by compact examples. |
+| `createToolkitRuntime` | `@langgraph-toolkit/core` | Create one application runtime facade for multiple graphs. |
+| `ToolkitRuntime` | `@langgraph-toolkit/core` | GraphRegistry-compatible runtime composition class. |
+| `GraphRegistry` | `@langgraph-toolkit/core` | Register, list, run and stream named compiled graphs. |
+
+```ts
+import {
+  createToolkitRuntime,
+  defineGraph,
+  edge,
+  node,
+  compile,
+  type JsonObject,
+} from "@langgraph-toolkit/core";
+
+interface ChatState extends JsonObject {
+  question: string;
+  answer: string;
+}
+
+const graph = compile(
+  defineGraph<ChatState, Pick<ChatState, "question">, Pick<ChatState, "answer">>({
+    name: "database-chat",
+    state: { question: "string", answer: "string" },
+    nodes: {
+      answer: node({
+        run: async ({ state }) => ({ answer: `Question: ${state.question}` }),
+      }),
+    },
+    edges: [edge("__start__", "answer"), edge("answer", "__end__")],
+  }),
+);
+
+const runtime = createToolkitRuntime((current) => {
+  current.register(graph);
+});
+```
+
+## Core execution and observability
+
+| Export | Responsibility |
+| --- | --- |
+| `execute` | Execute one compiled graph and return a typed `RunResult`. |
+| `streamEvents` | Yield typed step, token, reasoning, tool, intent, usage and lifecycle events. |
+| `createCancellationSource` | Create a caller-owned cancellation signal and cancel function. |
+| `withTokenBudget` | Attach token budget enforcement to a model or execution path. |
+| `resetTokenLedger` | Reset the in-memory token ledger used by budget enforcement. |
+| `messagesValue` | Declare a message collection state field. |
+| `reducedValue` | Declare a reducer-backed state field. |
+| `isReducedField` | Check whether a runtime field carries reducer metadata. |
+| `rolePolicy` | Declare actor or role permissions. |
+| `combinePolicies` | Compose multiple permission policies. |
+| `planTierResolver` | Select a model tier from actor, plan and execution requirements. |
+| `testEdgeRisk` | Exercise edge and wrapper risk probes without invoking a production host. |
+| `MemoryCheckpointer` | Store checkpoints in memory for tests and local development. |
+
+The event union is the observability contract. Consumers should narrow by `event.type` rather than inspect untyped payloads. The stream can contain `node_start`, `thinking`, `intent`, `token`, `reasoning`, `tool_start`, `tool_end`, `usage`, `edge`, `node_end`, `interrupt`, `error` and `cancelled` events when the graph or provider emits them.
+
+## MCP
+
+| Export | Responsibility |
+| --- | --- |
+| `createMcpGateway` | Create one typed gateway from a server declaration and request context. |
+| `createMcpApplication` | Compose multiple declarations into lazy cached gateways with one close lifecycle. |
+| `fromMcpEnv` | Resolve credentials from environment variables at connection time. |
+| `fromMcpCredentials` | Resolve credentials with an async application callback. |
+| `SdkMcpGateway` | SDK-backed gateway implementation. |
+| `McpServerRegistry` | Register and connect named MCP declarations. |
+| `McpError` | Normalize MCP configuration, transport and tool failures. |
+
+```ts
+import {
+  createMcpApplication,
+  fromMcpCredentials,
+  type McpGateway,
+} from "@langgraph-toolkit/mcp";
+
+const mcp = createMcpApplication({
+  servers: [
+    {
+      name: "database",
+      transport: { kind: "streamable-http", url: process.env.DATABASE_MCP_URL ?? "http://localhost:3001/mcp" },
+      credentials: fromMcpCredentials(async ({ tenantId }) => ({
+        headers: await secretStore.headersFor(tenantId ?? "default"),
+      })),
+      allowedTools: ["get_schema", "execute_aggregate"],
+    },
+  ],
+});
+
+const database: McpGateway = await mcp.gateway("database", { tenantId: "tenant-01" });
+const schema = await database.callTool("get_schema", {});
+await mcp.close();
+```
+
+The typed contracts `McpApplication`, `McpApplicationOptions`, `McpCredentials`, `McpCredentialLoader`, `McpCredentialSource`, `McpDiscovery`, `McpGateway`, `McpRequestContext`, `McpResourceDescriptor`, `McpServerDeclaration`, `McpStringMap`, `McpToolDescriptor`, `McpToolResult` and `McpTransportDeclaration` define the complete declaration, credential, discovery and tool result boundary.
+
+## Community providers
+
+| Export | Responsibility |
+| --- | --- |
+| `createCommunityModelRegistry` | Build one registry from Hugging Face and OpenAI-compatible profiles. |
+| `createHuggingFaceProvider` | Create an open-source model provider for hosted or self-hosted inference. |
+| `createOpenAICompatibleProvider` | Create a provider for compatible endpoints such as DeepSeek or local gateways. |
+| `providerConfigFromEnv` | Read provider profiles from environment configuration. |
+
+The related types are `CommunityRegistryOptions`, `EnvReader`, `HuggingFaceProfile`, `OpenAICompatibleProfile`, `CommunityModelProfile` and `ProviderEnvironment`. LoRA and fine-tuning belong to the model serving or training system behind the provider. The toolkit keeps that boundary injectable so a Hugging Face hosted endpoint, a local inference server or a training pipeline can share the same graph model contract.
+
+## Checkpointers
+
+| Export | Responsibility |
+| --- | --- |
+| `SqlCheckpointer` | SQL-backed checkpoint persistence for SQLite, PostgreSQL or MySQL dialects. |
+| `RedisCheckpointer` | Redis-backed checkpoint persistence. |
+| `MongoCheckpointer` | MongoDB-backed checkpoint persistence. |
+| `makeSyncSqlDriver` | Adapt a synchronous SQL driver to the typed `SqlDriver` contract. |
+
+The contracts `SqlDriver`, `SqlMutationResult`, `SqlDialect`, `SqlParam`, `Row`, `RedisDriver`, `RedisCheckpointerOptions` and `MongoDriver` keep database-specific clients outside the core package.
+
+## Express
+
+`langgraphRouter` registers JSON run and SSE stream endpoints. `sseMiddleware` sets the event-stream headers, and `encodeStepEvent` serializes one `StepEvent`. `LangGraphExpressOptions` accepts either `runtime` or the backward-compatible `graphs` property, plus `path` and optional API-key validation. `SseContext` is the small host-side writing contract.
+
+```ts
+import express from "express";
+import { langgraphRouter, sseMiddleware } from "@langgraph-toolkit/adapter-express";
+
+const app = express();
+app.use(express.json());
+app.use(sseMiddleware);
+app.use(langgraphRouter({ runtime, path: "/agents/:name" }));
+app.listen(Number(process.env.PORT ?? 4211));
+```
+
+## Fastify
+
+`langgraphFastify` registers run and stream routes, `decorateLangGraph` exposes the registry on the Fastify instance, and `encodeStepEvent` serializes events. `LangGraphFastifyOptions` accepts `runtime` or `graphs`, custom paths and API-key validation.
+
+```ts
+import Fastify from "fastify";
+import { decorateLangGraph, langgraphFastify } from "@langgraph-toolkit/adapter-fastify";
+
+const app = Fastify();
+decorateLangGraph(app, runtime);
+await app.register(langgraphFastify, { runtime });
+await app.listen({ port: Number(process.env.PORT ?? 4212), host: "127.0.0.1" });
+```
+
+## NestJS
+
+`GraphService` is an injectable typed bridge to the registry. `LangGraphModule.forRoot()` creates the DynamicModule and accepts `runtime` or `graphs`. The service exposes `has`, `list`, `run`, `stream` and `streamAsObservable`.
+
+```ts
+import { Module } from "@nestjs/common";
+import { LangGraphModule } from "@langgraph-toolkit/adapter-nestjs";
+
+@Module({
+  imports: [LangGraphModule.forRoot({ runtime, global: true })],
+})
+export class AppModule {}
+```
+
+## StruxJS
+
+`scanAgents` discovers convention-based resources, `scanAndRegisterAgents` discovers and registers them into one `ToolkitRuntime`, `LangGraphServiceProvider` exposes that runtime to the container, and `streamGraphToReply` writes native SSE. `StruxCheckpointer`, `encodeSseEvent`, `loadDotenv`, `ScanAgentsCommand` and `ListGraphsCommand` cover local persistence, transport, configuration and console integration. The host contracts are `StruxProviderRegistration`, `StruxApplication`, `StruxConfigDriver`, `StruxServiceProviderShape`, `ScanResult`, `ScanAndRegisterResult` and `StruxReply`.
+
+```ts
+import { scanAndRegisterAgents, LangGraphServiceProvider } from "@langgraph-toolkit/adapter-struxjs";
+
+const { runtime, results } = await scanAndRegisterAgents(new URL("./Agents", import.meta.url).pathname);
+if (results.some((result) => result.error)) throw new Error("Agent scan failed");
+app.registerProviders([new LangGraphServiceProvider(runtime)]);
+```
+
+## API stability and imports
+
+The package root is the stable import boundary. Do not import from `src`, `dist` subpaths or deep relative paths. When a symbol is not listed here, it is not part of the public API and should not be used by an example or adapter. The docs validator and contributor checklist should keep this page aligned with the package entrypoints.

@@ -7,39 +7,26 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { DocsShell } from "./components/docs/DocsShell";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import DocsHome from "./pages/DocsHome";
-import Examples from "./pages/Examples";
-import Explain from "./pages/Explain";
-import GuideDetail from "./pages/GuideDetail";
-import Guides from "./pages/Guides";
-import Installation from "./pages/Installation";
-import Learning from "./pages/Learning";
+import DocsIndex from "./pages/DocsIndex";
+import MdxPage from "./pages/MdxPage";
 import NotFound from "./pages/NotFound";
-import Providers from "./pages/Providers";
-import { Route, Switch, useRoute } from "wouter";
+import { getDocPage } from "@/lib/docsContent";
+import { Route, Switch, useLocation } from "wouter";
 
-function GuideRoute() {
-  const [, params] = useRoute("/guides/:slug");
-  return <GuideDetail slug={params?.slug ?? "define-graph"} />;
-}
-
-function LearningRoute() {
-  const [, params] = useRoute("/learning/database-chat/:module");
-  return <Learning course={params?.module} />;
+function DynamicDocsRoute() {
+  const [location] = useLocation();
+  const pathname = location.split("?")[0]?.split("#")[0] ?? "/";
+  const page = getDocPage(pathname);
+  if (!page) return <NotFound />;
+  if (page.kind === "index") return <DocsIndex section={page.section} title={page.title} description={page.description} slug={page.slug} />;
+  return <MdxPage slug={page.slug} />;
 }
 
 function Router() {
   return <Switch>
     <Route path="/" component={DocsHome} />
-    <Route path="/installation" component={Installation} />
-    <Route path="/providers" component={Providers} />
-    <Route path="/guides" component={Guides} />
-    <Route path="/guides/:slug" component={GuideRoute} />
-    <Route path="/explain" component={Explain} />
-    <Route path="/examples" component={Examples} />
-    <Route path="/learning/database-chat/:module">{() => <LearningRoute />}</Route>
-    <Route path="/learning/database-chat">{() => <Learning />}</Route>
-    <Route path="/learning">{() => <Learning />}</Route>
     <Route path="/404" component={NotFound} />
+    <Route path="/*">{() => <DynamicDocsRoute />}</Route>
     <Route component={NotFound} />
   </Switch>;
 }

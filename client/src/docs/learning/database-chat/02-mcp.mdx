@@ -1,0 +1,119 @@
+---
+slug: learning-database-chat-02-mcp
+route: /learning/database-chat/02-mcp
+section: learning
+order: 210
+parent: database-chat-index
+title: 02. Declare the MCP database boundary
+description: Import the MCP package, resolve credentials asynchronously, connect a server, and keep database access outside graph nodes.
+keywords:
+  [
+    learning,
+    database-chat,
+    MCP,
+    import,
+    async credentials,
+    secret manager,
+    API key,
+    streamable HTTP,
+    get_schema,
+    execute_query,
+  ]
+aliases: [mcp server, mcp gateway, credentials, env token, database gateway]
+source: packages/mcp/src/index.ts, examples/database-chat/mcp.ts
+---
+
+# 02. Declare the MCP database boundary
+
+## Purpose
+
+The database-chat resource is MCP-only. Graph nodes depend on `McpGateway`; they never import a database driver or call SQL directly. Credentials can come from environment variables, a database, a secret manager, or an application callback.
+
+## Source map
+
+- `packages/mcp/src/index.ts` defines `McpGateway`, `McpServerDeclaration`, `fromMcpEnv`, `fromMcpCredentials`, and `createMcpGateway`.
+- `examples/database-chat/mcp.ts` defines the deterministic local gateway used by tests.
+- `examples/database-chat/nodes.ts` receives the gateway through `createDatabaseChatNodes`.
+
+## Import the actual MCP API and declare a remote server
+
+```ts
+// File: database-mcp.ts
+import {
+  createMcpGateway,
+  fromMcpCredentials,
+  fromMcpEnv,
+  type McpGateway,
+  type McpServerDeclaration,
+} from "@langgraph-toolkit/mcp";
+
+interface SecretStore {
+  read(input: {
+    readonly tenantId: string;
+    readonly key: string;
+  }): Promise<{ readonly value: string }>;
+}
+
+export function databaseMcpFromEnv(): McpServerDeclaration {
+  return {
+    name: "database",
+    transport: {
+      kind: "streamable-http",
+      url: process.env.DATABASE_MCP_URL ?? "http://localhost:3001/mcp",
+    },
+    credentials: fromMcpEnv({
+      Authorization: { name: "DATABASE_MCP_TOKEN", target: "header" },
+    }),
+    allowedTools: ["get_schema", "execute_query"],
+  };
+}
+
+export function databaseMcpFromSecretStore(
+  secretStore: SecretStore
+): McpServerDeclaration {
+  return {
+    name: "database",
+    transport: {
+      kind: "streamable-http",
+      url: process.env.DATABASE_MCP_URL ?? "http://localhost:3001/mcp",
+    },
+    credentials: fromMcpCredentials(async context => {
+      const tenantId = context.tenantId ?? "local";
+      const secret = await secretStore.read({
+        tenantId,
+        key: "database-mcp-token",
+      });
+      return { headers: { Authorization: secret.value } };
+    }),
+    allowedTools: ["get_schema", "execute_query"],
+    connectTimeoutMs: 5_000,
+  };
+}
+
+export async function connectDatabaseMcp(
+  declaration: McpServerDeclaration
+): Promise<McpGateway> {
+  return createMcpGateway(declaration, {
+    tenantId: process.env.TENANT_ID ?? "local",
+  });
+}
+```
+
+## Use the deterministic local gateway for a contributor test
+
+```ts
+// File: examples/database-chat/mcp.ts
+import { createMemoryDatabaseMcpGateway, demoRows } from "./mcp.js";
+
+const database = createMemoryDatabaseMcpGateway(demoRows);
+const discovery = await database.connect();
+const tools = await database.listTools();
+
+console.log({
+  server: discovery.serverName,
+  tools: tools.map(tool => tool.name),
+});
+await database.close();
+```
+
+Expected signal: the remote path resolves credentials at connection time, while the local path exposes only `get_schema` and `execute_query` and closes cleanly. Continue to [03. Discover the approved schema](/learning/database-chat/03-discovery).

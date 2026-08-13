@@ -1,0 +1,43 @@
+---
+slug: examples
+route: /examples
+section: use-cases
+order: 40
+parent: use-cases-index
+title: Choose a resource pattern, not a chat template
+description: Compare database-chat, background tasks, classifiers, approval workflows, and multi-agent resources by their graph boundaries and test signals.
+keywords:
+  [
+    examples,
+    database-chat,
+    background task,
+    classifier,
+    multi-agent,
+    tool calls,
+    resource,
+    use case,
+    checkpoint,
+  ]
+aliases: [workloads, application patterns, example source]
+source: examples/database-chat, packages/core/src/index.ts
+---
+
+# Choose a resource pattern, not a chat template
+
+Langgraph-Toolkit is useful when a process has typed transitions, external resources, human decisions, or recovery requirements. The database-chat example is the reference resource because it demonstrates schemas, an MCP-only gateway, permission-aware nodes, bounded repair, grounding, approval, checkpoint resume, and stream assertions in one source tree.
+
+## Resource map
+
+| Use case          | Resource boundary                       | Runtime concern                         | Source or next page                                 |
+| ----------------- | --------------------------------------- | --------------------------------------- | --------------------------------------------------- |
+| Database chat     | MCP schema and query tools              | SQL policy, grounding, repair, approval | [database-chat course](/learning/database-chat)     |
+| Background task   | Queue or scheduler adapter              | cancellation, retries, checkpoint       | [checkpoint and resume](/guides/checkpoint)         |
+| Classifier        | Model registry tier and intent contract | confidence, cost, fallback              | [model registry](/concepts/models)                  |
+| Multi-agent       | graph registry and typed messages       | delegation and result routing           | [multi-agent orchestration](/use-cases/multi-agent) |
+| Approval workflow | typed gate and interrupt                | human decision and resume               | [interrupt and resume](/concepts/interrupt)         |
+
+## What makes an example a resource
+
+An example is a contributor-ready folder, not a short prompt. It should contain a contract file, runtime types, config defaults, tool definitions, nodes, graph assembly, and an executable test. The database-chat source follows this structure in `examples/database-chat/` and the learning course maps each module to those files.
+
+The shortest useful path is [Installation](/installation), [defineGraph](/guides/define-graph), [node](/guides/node), [createMcpGateway](/guides/create-mcp-gateway), and then the [database-chat course](/learning/database-chat).

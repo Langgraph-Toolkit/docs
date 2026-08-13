@@ -203,7 +203,42 @@ function vitePluginStorageProxy(): Plugin {
   };
 }
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector(), vitePluginStorageProxy()];
+const DOCS_ROOT = path.resolve(PROJECT_ROOT, "client/src/docs");
+const VIRTUAL_DOCS_MODULE = "virtual:langgraph-toolkit-docs";
+const RESOLVED_DOCS_MODULE = `\0${VIRTUAL_DOCS_MODULE}`;
+
+function collectMdxFiles(directory: string): string[] {
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const absolutePath = path.join(directory, entry.name);
+    return entry.isDirectory() ? collectMdxFiles(absolutePath) : entry.name.endsWith(".mdx") ? [absolutePath] : [];
+  }).sort();
+}
+
+function createMdxManifestPlugin(): Plugin {
+  const createModule = () => {
+    const rawDocs = Object.fromEntries(collectMdxFiles(DOCS_ROOT).map((absolutePath) => [path.relative(DOCS_ROOT, absolutePath), fs.readFileSync(absolutePath, "utf8")]));
+    return `export const rawDocs = ${JSON.stringify(rawDocs)};`;
+  };
+
+  return {
+    name: "langgraph-toolkit-mdx-manifest",
+    resolveId(id) {
+      return id === VIRTUAL_DOCS_MODULE ? RESOLVED_DOCS_MODULE : undefined;
+    },
+    load(id) {
+      return id === RESOLVED_DOCS_MODULE ? createModule() : undefined;
+    },
+    handleHotUpdate(context) {
+      if (!context.file.startsWith(DOCS_ROOT) || !context.file.endsWith(".mdx")) return;
+      const virtualModule = context.server.moduleGraph.getModuleById(RESOLVED_DOCS_MODULE);
+      if (virtualModule) context.server.moduleGraph.invalidateModule(virtualModule);
+      context.server.ws.send({ type: "full-reload" });
+    },
+  };
+}
+
+const plugins = [createMdxManifestPlugin(), react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector(), vitePluginStorageProxy()];
 
 export default defineConfig({
   plugins,

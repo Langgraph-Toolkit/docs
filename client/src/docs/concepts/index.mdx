@@ -1,0 +1,19 @@
+---
+slug: concepts-index
+route: /concepts
+section: concepts
+kind: index
+order: 10
+title: Concepts
+description: Understand the typed runtime boundaries behind graphs, nodes, models, variables, interrupts, and provider-neutral execution.
+keywords:
+  [concepts, graph, node, models, variables, interrupt, checkpoint, permissions]
+aliases: [architecture, core concepts, how it works]
+source: packages/core/src/types.ts, packages/core/src/providers.ts
+---
+
+# Concepts
+
+Read these pages before composing a larger workflow. Each concept names the public type or source file that owns the behavior, so the learning course can build on a stable vocabulary.
+
+The recommended order is **nodes and state**, **variables and parameters**, **models and providers**, then **interrupt and resume**. Multi-agent orchestration combines those boundaries without changing the core contracts.

@@ -1,0 +1,65 @@
+---
+slug: concept-interrupt
+route: /concepts/interrupt
+section: concepts
+order: 12
+parent: concepts-index
+title: Interrupt and resume
+description: Pause a typed graph at an approval boundary, persist the checkpoint, and resume with a typed human response.
+keywords:
+  [
+    interrupt,
+    resume,
+    human-in-the-loop,
+    checkpoint,
+    ask-answer,
+    approval,
+    threadId,
+  ]
+aliases: [pause graph, human loop, HITL, ask answer]
+source: examples/database-chat/test.ts, packages/core/src/types.ts
+---
+
+# Interrupt and resume
+
+An interrupt is a typed runtime result, not an exception that the application has to parse from a string. The compiled graph returns `stoppedReason: "interrupt"`, a pending `interrupt` payload, and a checkpoint identified by the same `threadId` that will be used for resume.
+
+## Complete runtime flow
+
+The database-chat example proves this flow in `examples/database-chat/test.ts`. The first run uses the real graph resource and the memory checkpointer. The second run supplies the answer contract expected by the approval boundary.
+
+```ts
+import { MemoryCheckpointer, type Actor } from "@langgraph-toolkit/core";
+import { databaseChatGraph } from "./index.js";
+
+const actor: Actor = { id: "database-user", roles: ["reader"] };
+const checkpoint = new MemoryCheckpointer();
+const threadId = "database-chat-example";
+const input = { question: "What is the refund policy?" };
+
+const first = await databaseChatGraph.run(input, {
+  actor,
+  threadId,
+  checkpoint,
+});
+if (first.stoppedReason !== "interrupt") {
+  throw new Error(`Expected approval interrupt, got ${first.stoppedReason}`);
+}
+
+const resumed = await databaseChatGraph.run(input, {
+  actor,
+  threadId,
+  checkpoint,
+  humanResponse: { approved: true, note: null },
+});
+
+if (resumed.stoppedReason !== "done") {
+  throw new Error(`Expected completed run, got ${resumed.stoppedReason}`);
+}
+```
+
+The important boundary is the typed `humanResponse`. An application can render `first.interrupt`, collect a decision, and call `run` again without reconstructing internal graph state. The same contract works with MongoDB, MySQL, SQLite, Redis, or a custom `Checkpointer` implementation.
+
+## Failure signals
+
+Use `stoppedReason` for control flow. Treat `interrupt` as a user-facing pending action, `cancelled` as an operational stop, `safety` as a bounded-runtime failure, and `error` as an execution failure. Do not infer these states from a text message.

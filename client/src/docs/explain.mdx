@@ -1,0 +1,123 @@
+---
+slug: explain
+route: /explain
+section: concepts
+order: 30
+parent: concepts-index
+title: Understand the runtime before composing a workflow
+description: Learn the contracts behind nodes, edges, variables, interrupts, gates, checkpoints, and model tiers through one complete graph definition.
+keywords:
+  [
+    nodes,
+    edges,
+    conditional,
+    parallel,
+    variables,
+    parameters,
+    global,
+    interrupt,
+    ask-answer,
+    gate,
+    checkpoint,
+    multi-agent,
+  ]
+aliases: [architecture, runtime model, how graphs work]
+source: packages/core/src/defineGraph.ts, packages/core/src/types.ts, packages/core/src/executor.ts
+---
+
+# Understand the runtime before composing a workflow
+
+Read the runtime in this order: state contracts, node functions, edges, conditional routing, gates, interrupts, variables, and checkpoint resume. The code below uses the public exports from `@langgraph-toolkit/core` and produces a compiled graph with an executable runner.
+
+## Define, compile, and attach an executor
+
+```ts
+import {
+  attachExecutor,
+  compile,
+  conditional,
+  defineGraph,
+  edge,
+  gate,
+  node,
+  safety,
+} from "@langgraph-toolkit/core";
+import type { GraphContracts, InterruptRequest } from "@langgraph-toolkit/core";
+
+interface Approval {
+  readonly approved: boolean;
+  readonly note: string | null;
+}
+
+interface State {
+  readonly question: string;
+  readonly answer: string;
+  readonly approved: boolean;
+}
+
+interface Input {
+  readonly question: string;
+}
+
+interface Contracts extends GraphContracts {
+  readonly input: Input;
+  readonly output: State;
+  readonly interrupt: Approval;
+  readonly answer: Approval;
+  readonly thinking: { readonly summary: string };
+  readonly toolCall: { readonly name: string };
+  readonly intent: "answer" | "clarify";
+}
+
+const approvalRequest: InterruptRequest<Approval> = {
+  kind: "approval",
+  prompt: "Approve the prepared answer?",
+  payload: { approved: false, note: null },
+};
+
+const definition = defineGraph<State, Input, State, Contracts>({
+  name: "approval-example",
+  state: { question: "", answer: "", approved: false },
+  entry: "prepare",
+  nodes: {
+    prepare: node(
+      (state, ctx) => {
+        ctx.think({ summary: "Answer prepared for review" }, "prepare-answer");
+        return { answer: `Review: ${state.question}` };
+      },
+      { label: "Prepare answer", stepLabel: "prepare" }
+    ),
+    review: node(state => ({ approved: state.approved }), {
+      label: "Human review",
+      stepLabel: "approval",
+      gate: gate("approval-gate", state =>
+        state.approved
+          ? { kind: "allow" }
+          : { kind: "interrupt", request: approvalRequest }
+      ),
+    }),
+    finish: node(state => state, { label: "Finish", stepLabel: "finish" }),
+  },
+  edges: [
+    edge("prepare", "review", "answer prepared"),
+    conditional(
+      "review",
+      state => (state.approved ? "finish" : "review"),
+      ["finish", "review"],
+      "approval decision"
+    ),
+    edge("finish", "END", "complete"),
+  ],
+  safety: safety(10, 5_000),
+});
+
+const graph = attachExecutor(compile(definition));
+const first = await graph.run(
+  { question: "What is the refund policy?" },
+  { threadId: "approval-1" }
+);
+```
+
+The gate returns `allow`, `deny`, or a typed `interrupt`. The conditional edge has an explicit target allow-list, so a route cannot jump to an undeclared node. The `stepLabel` values become part of the stream metadata that a UI can render as a readable trace.
+
+Continue with [Interrupt and resume](/concepts/interrupt), [Nodes and labeled steps](/concepts/nodes), and [Variables, globals, and parameters](/concepts/variables).

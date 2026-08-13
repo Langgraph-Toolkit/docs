@@ -1,0 +1,52 @@
+---
+slug: guide-edge
+route: /guides/edge
+section: api
+order: 120
+parent: guides-index
+title: edge and conditional
+description: Connect nodes with labelled transitions and route by typed state predicates.
+keywords: [edge, conditional, route, step message, label]
+---
+
+# edge and conditional
+
+## Goal
+
+Make every transition observable and branching rules explicit.
+
+```ts
+import { conditional, defineGraph, node } from "@langgraph-toolkit/core";
+
+interface State {
+  ready: boolean;
+}
+interface Input {
+  ready: boolean;
+}
+const graph = defineGraph<State, Input, State>({
+  name: "conditional-route",
+  state: { ready: false },
+  schemas: {},
+  nodes: {
+    intake: node(async ({ input }) => ({ ready: input.ready }), {
+      label: "Read input",
+    }),
+    finish: node(async () => ({}), { label: "Finish" }),
+    clarify: node(async () => ({ ready: false }), { label: "Clarify" }),
+  },
+  edges: [
+    conditional(
+      "intake",
+      state => (state.ready ? "finish" : "clarify"),
+      ["finish", "clarify"],
+      "Route by readiness"
+    ),
+    { from: "finish", to: "END", label: "Complete" },
+    { from: "clarify", to: "END", label: "Needs clarification" },
+  ],
+});
+const output = await graph.run({ ready: true });
+```
+
+Keep the label meaningful because it becomes part of the stream trace.

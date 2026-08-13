@@ -1,0 +1,52 @@
+---
+slug: concept-variables
+route: /concepts/variables
+section: concepts
+order: 14
+parent: concepts-index
+title: Variables, globals, and parameters
+description: Separate per-run variables, deployment globals, input parameters, and typed state so nodes receive predictable context.
+keywords:
+  [variables, global, parameters, input, output, state, context, configuration]
+aliases:
+  [
+    params,
+    parameter,
+    parametter,
+    runtime variables,
+    global config,
+    pass variables,
+  ]
+source: packages/core/src/types.ts, examples/database-chat/config.ts, examples/database-chat/graph.ts
+---
+
+# Variables, globals, and parameters
+
+Langgraph-Toolkit separates four concerns. Input is the request contract. State is the graph-owned working state. Variables are values that may differ per run, such as a row limit or tenant identifier. Globals are deployment-level context, such as the application name or region. Keeping these boundaries explicit prevents a node from silently reading process-wide mutable state.
+
+## Pass typed runtime context
+
+`RunOptions` exposes `variables` and `global` as separate objects. The graph definition can provide defaults, while a run can provide an override for the current request.
+
+```ts
+import { databaseChatGraph } from "./index.js";
+
+const result = await databaseChatGraph.run(
+  { question: "What is the order status?" },
+  {
+    threadId: "order-status-42",
+    variables: { maxRows: 5 },
+    global: { application: "support-console", region: "eu-west-1" },
+  }
+);
+
+if (result.stoppedReason !== "done") {
+  throw new Error(`database-chat did not finish: ${result.stoppedReason}`);
+}
+```
+
+The database-chat config layer derives defaults such as `maxRows`, `maxQueryCost`, `maxRepairAttempts`, and `approvalRequired`. Runtime variables should override only values the caller is allowed to control. Policy and safety limits must remain server-owned.
+
+## Node context
+
+Every node receives a readonly `ctx.variables` and `ctx.global`. A node can emit a typed thinking event, call a typed tool, detect an intent, or request a typed interrupt without reaching into an untyped bag of values.

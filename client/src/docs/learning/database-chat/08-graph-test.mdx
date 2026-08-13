@@ -1,0 +1,99 @@
+---
+slug: learning-database-chat-08-graph-test
+route: /learning/database-chat/08-graph-test
+section: learning
+order: 270
+parent: database-chat-index
+title: 08. Compose the graph and verify the trace
+description: Wire the actual database-chat graph, checkpoint an approval interrupt, resume it, and verify thinking, tool, and edge events.
+keywords:
+  [
+    learning,
+    database-chat,
+    graph,
+    defineGraph,
+    nodes,
+    edge,
+    variables,
+    global,
+    checkpoint,
+    interrupt,
+    resume,
+    stream,
+    trace,
+    E2E,
+  ]
+aliases:
+  [compose graph, graph test, E2E testing, stream events, contributor test]
+source: examples/database-chat/index.ts, examples/database-chat/graph.ts, examples/database-chat/test.ts
+---
+
+# 08. Compose the graph and verify the trace
+
+## Purpose
+
+This final module uses the actual `examples/database-chat` resource. It does not invent a second graph for the course. The graph factory receives the MCP boundary and deployment config, while `graph.ts` defines the state, nodes, edges, variables, global policy, gate, and convergence rule.
+
+## Source map
+
+- `index.ts` exports `databaseChatGraph` from the real graph factory.
+- `graph.ts` wires `intake`, `discover`, `plan`, `validate`, `repair`, `retrieve`, `compose`, `approval`, and `respond`.
+- `test.ts` verifies checkpoint resume and stream instrumentation.
+
+## Compose the resource and run the contributor test
+
+```ts
+import {
+  GraphRegistry,
+  MemoryCheckpointer,
+  e2eActor,
+  expectDone,
+  expectInterrupted,
+  type StepEvent,
+} from "@langgraph-toolkit/core";
+import { databaseChatGraph } from "./index.js";
+
+const registry = new GraphRegistry();
+registry.add(databaseChatGraph);
+
+const actor = e2eActor("database-user", ["reader"]);
+const checkpoint = new MemoryCheckpointer();
+const threadId = "database-chat-example";
+
+const first = await databaseChatGraph.run(
+  { question: "What is the refund policy?" },
+  { actor, threadId, checkpoint }
+);
+expectInterrupted(first);
+
+const resumed = await databaseChatGraph.run(
+  { question: "What is the refund policy?" },
+  { actor, threadId, checkpoint, humanResponse: { approved: true, note: null } }
+);
+expectDone(resumed);
+
+const events: StepEvent[] = [];
+for await (const event of databaseChatGraph.stream(
+  { question: "What is the order status?" },
+  { actor }
+)) {
+  events.push(event);
+}
+
+if (
+  !events.some(event => event.type === "thinking") ||
+  !events.some(event => event.type === "tool_start") ||
+  !events.some(event => event.type === "edge")
+) {
+  throw new Error("database-chat stream instrumentation is incomplete");
+}
+
+console.log("database-chat example PASS", {
+  response: resumed.state.answer?.text,
+  events: events.length,
+});
+```
+
+## Completion contract
+
+The expected trace is `intent`, `schema discovery`, `planning`, `validation`, `retrieval`, `composition`, `approval`, and `response`. The test is complete only when the trace, interrupt behavior, resume behavior, and source graph agree. Contributors can replace the memory gateway with a MySQL, SQLite, MongoDB, Redis, or service-backed adapter without changing graph contracts.

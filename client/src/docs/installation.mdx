@@ -1,0 +1,49 @@
+---
+slug: installation
+route: /installation
+section: start
+order: 10
+title: Install the smallest useful surface
+description: Install Core and optional boundaries without coupling graph logic to a backend framework.
+keywords: [install, packages, core, mcp, adapters, checkpoint, npm]
+---
+
+# Install the smallest useful surface
+
+Start with the graph contract, then add only the boundaries your application needs. The npm scope is `@langgraph-toolkit/*`; the product display name remains **Langgraph-Toolkit**.
+
+```bash
+npm install @langgraph-toolkit/core @langgraph-toolkit/mcp
+npm install @langgraph-toolkit/adapter-express
+```
+
+The graph belongs in Core. MCP, checkpoint storage, and HTTP framework adapters are optional boundaries. A contributor should be able to run the Core tests without installing Express, Fastify, NestJS, or StruxJS.
+
+## Verify the first graph
+
+```ts
+import { defineGraph, node } from "@langgraph-toolkit/core";
+
+interface State {
+  answer: string;
+}
+interface Input {
+  question: string;
+}
+
+const graph = defineGraph<State, Input, State>({
+  name: "first-graph",
+  state: { answer: "" },
+  schemas: {},
+  nodes: {
+    answer: node(
+      async ({ input }) => ({ answer: input.question.toUpperCase() }),
+      { label: "Answer" }
+    ),
+  },
+  edges: [{ from: "answer", to: "END", label: "Complete" }],
+});
+
+const result = await graph.run({ question: "typed graph" });
+console.log(result.answer);
+```

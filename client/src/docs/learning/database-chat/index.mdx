@@ -1,0 +1,37 @@
+---
+slug: database-chat-index
+route: /learning/database-chat
+section: learning
+parent: learning-index
+kind: index
+order: 41
+title: Database-chat course
+description: An eight-module course that builds a typed, MCP-only database workflow from contracts through approval, retrieval, grounding, and tests.
+keywords:
+  [
+    database-chat,
+    MCP,
+    schema discovery,
+    SQL validation,
+    repair loop,
+    grounding,
+    HITL,
+  ]
+aliases: [database chat, course, SRS implementation, framework course]
+source: examples/database-chat/README.md, examples/database-chat/index.ts
+---
+
+# Database-chat course
+
+This course turns the database-chat SRS into one coherent resource. Every module names the exact source file and exported symbol it explains. The sequence is executable: contracts come first, then the MCP boundary, discovery, planning, validation, bounded repair, retrieval, approval, and final E2E verification.
+
+## Course contract
+
+- The graph is framework-neutral and can run through plain TypeScript, Express, Fastify, NestJS, or StruxJS adapters.
+- Database access is MCP-only. Credentials are resolved at connection time from environment variables, a secret store, or an application callback.
+- Every query is typed, permission-aware, read-only by policy, bounded by cost and rows, and traceable to structured evidence.
+- The final test covers checkpoint interruption, typed human approval, resume, and labeled stream events.
+
+## How to use the framework courses
+
+Complete the shared modules before selecting a framework course. The adapter changes transport and lifecycle wiring. It does not redefine schemas, nodes, graph topology, permissions, MCP tools, or test contracts.

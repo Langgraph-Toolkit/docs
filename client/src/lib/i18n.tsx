@@ -18,6 +18,8 @@ export interface Copy {
   runtime: string;
   copyLink: string;
   copied: string;
+  previous: string;
+  next: string;
   openGithub: string;
   search: string;
   traceMap: string;
@@ -82,6 +84,8 @@ const english: Copy = {
   runtime: "Runtime",
   copyLink: "Copy link",
   copied: "Copied",
+  previous: "Previous",
+  next: "Next",
   openGithub: "Open GitHub",
   search: "Filter trace map",
   traceMap: "Trace map / guide index",

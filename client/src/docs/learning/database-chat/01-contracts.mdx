@@ -1,0 +1,225 @@
+---
+slug: learning-database-chat-01-contracts
+route: /learning/database-chat/01-contracts
+section: learning
+order: 200
+parent: database-chat-index
+title: 01. Define the database-chat contracts
+description: Map the SRS boundaries to explicit input, output, row, approval, clarification, and interrupt contracts before writing nodes.
+keywords:
+  [
+    learning,
+    database-chat,
+    SRS,
+    contracts,
+    schema,
+    input,
+    output,
+    interrupt,
+    approval,
+    clarification,
+    parameters,
+  ]
+aliases: [contracts, schemas, typed input, typed output, database schema]
+source: examples/database-chat/types.ts, examples/database-chat/schemas.ts
+---
+
+# 01. Define the database-chat contracts
+
+## Purpose
+
+The SRS becomes executable only when every boundary has a named type and a parser. This module maps directly to `examples/database-chat/types.ts` and `examples/database-chat/schemas.ts`. Later nodes must reuse these shapes instead of inventing a second input or interrupt format.
+
+## Source map
+
+- `types.ts` owns `DatabaseChatInput`, `DatabaseAnswer`, `DatabaseRow`, `ApprovalRequest`, and `DatabaseClarificationRequest`.
+- `schemas.ts` owns runtime validation for those types.
+- `graph.ts` passes the input, output, and interrupt schemas to `defineGraph`.
+
+## Define the public types
+
+```ts
+// File: examples/database-chat/types.ts
+import type { ChatMessage, JsonObject } from "@langgraph-toolkit/core";
+
+export type DatabaseIntent =
+  | "lookup"
+  | "aggregate"
+  | "compare"
+  | "trend"
+  | "drilldown"
+  | "metadata"
+  | "follow_up"
+  | "explain"
+  | "unsupported";
+
+export interface DatabaseChatInput {
+  readonly question: string;
+  readonly conversation?: readonly ChatMessage[];
+}
+
+export type DatabaseRow = JsonObject & {
+  readonly id: string;
+  readonly table: string;
+  readonly title: string;
+  readonly body: string;
+  readonly metadata: JsonObject;
+};
+
+export type DatabaseAnswer = JsonObject & {
+  readonly text: string;
+  readonly citations: readonly string[];
+  readonly intent: DatabaseIntent;
+  readonly grounded: boolean;
+  readonly rowCount: number;
+};
+
+export type ApprovalRequest = JsonObject & {
+  readonly kind: "database-answer-review";
+  readonly question: string;
+  readonly citations: readonly string[];
+};
+
+export type DatabaseClarificationRequest = JsonObject & {
+  readonly kind: "database-clarification";
+  readonly question: string;
+  readonly missing: readonly string[];
+};
+
+export type DatabaseInterrupt = ApprovalRequest | DatabaseClarificationRequest;
+```
+
+## Add runtime schemas at the boundary
+
+```ts
+// File: examples/database-chat/schemas.ts
+import { schema, type JsonValue } from "@langgraph-toolkit/core";
+import type {
+  DatabaseAnswer,
+  DatabaseChatInput,
+  DatabaseInterrupt,
+  DatabaseRow,
+} from "./types.js";
+
+function objectValue(
+  value: JsonValue,
+  name: string
+): Record<string, JsonValue> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`${name} must be an object`);
+  }
+  return value as Record<string, JsonValue>;
+}
+
+export const databaseChatInputSchema = schema<DatabaseChatInput>(
+  "DatabaseChatInput",
+  value => {
+    const object = objectValue(value, "input");
+    if (typeof object.question !== "string" || object.question.trim() === "") {
+      throw new Error("input.question must be a non-empty string");
+    }
+    return { question: object.question, conversation: [] };
+  }
+);
+
+export const databaseRowSchema = schema<DatabaseRow>("DatabaseRow", value => {
+  const object = objectValue(value, "row");
+  if (
+    typeof object.id !== "string" ||
+    typeof object.table !== "string" ||
+    typeof object.title !== "string" ||
+    typeof object.body !== "string"
+  ) {
+    throw new Error("row fields are invalid");
+  }
+  return {
+    id: object.id,
+    table: object.table,
+    title: object.title,
+    body: object.body,
+    metadata: {},
+  };
+});
+
+export const databaseAnswerSchema = schema<DatabaseAnswer>(
+  "DatabaseAnswer",
+  value => {
+    const object = objectValue(value, "answer");
+    if (
+      typeof object.text !== "string" ||
+      !Array.isArray(object.citations) ||
+      typeof object.grounded !== "boolean" ||
+      typeof object.rowCount !== "number"
+    ) {
+      throw new Error("answer fields are invalid");
+    }
+    return {
+      text: object.text,
+      citations: [],
+      intent: "lookup",
+      grounded: object.grounded,
+      rowCount: object.rowCount,
+    };
+  }
+);
+
+export const databaseInterruptSchema = schema<DatabaseInterrupt>(
+  "DatabaseInterrupt",
+  value => {
+    const object = objectValue(value, "interrupt");
+    if (
+      object.kind === "database-answer-review" &&
+      typeof object.question === "string" &&
+      Array.isArray(object.citations)
+    ) {
+      return {
+        kind: "database-answer-review",
+        question: object.question,
+        citations: [],
+      };
+    }
+    if (
+      object.kind === "database-clarification" &&
+      typeof object.question === "string" &&
+      Array.isArray(object.missing)
+    ) {
+      return {
+        kind: "database-clarification",
+        question: object.question,
+        missing: [],
+      };
+    }
+    throw new Error("interrupt payload is invalid");
+  }
+);
+```
+
+## Verify the boundary before a model or node runs
+
+```ts
+const input = databaseChatInputSchema.parse({
+  question: "Which approved records changed this week?",
+});
+const row = databaseRowSchema.parse({
+  id: "r-1",
+  table: "records",
+  title: "Approved record",
+  body: "...",
+  metadata: {},
+});
+const answer = databaseAnswerSchema.parse({
+  text: "No records found.",
+  citations: [],
+  grounded: true,
+  rowCount: 0,
+});
+const interrupt = databaseInterruptSchema.parse({
+  kind: "database-clarification",
+  question: input.question,
+  missing: ["timeRange"],
+});
+
+console.log({ input, row, answer, interrupt });
+```
+
+Expected signal: invalid input fails at the schema boundary before `intake` or any model call runs. Continue to [02. Declare the MCP database boundary](/learning/database-chat/02-mcp).

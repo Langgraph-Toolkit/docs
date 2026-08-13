@@ -1,0 +1,53 @@
+---
+slug: use-case-multi-agent
+route: /use-cases/multi-agent
+section: use-cases
+order: 72
+parent: use-cases-index
+title: Multi-agent orchestration
+description: Compose specialized typed graphs for planning, retrieval, verification, and approval without coupling the core to a chat-only runtime.
+keywords:
+  [
+    multi-agent,
+    multiple agents,
+    supervisor,
+    planner,
+    verifier,
+    delegation,
+    graph registry,
+  ]
+aliases: [multi agent, agent teams, agent workflow, supervisor graph]
+source: packages/core/src/registry.ts, examples/database-chat/index.ts, packages/core/src/types.ts
+---
+
+# Multi-agent orchestration
+
+Multi-agent does not require one giant graph with hidden prompts. Treat each specialist as a typed graph or bounded node group, then register the graphs under stable names. A supervisor can route work by intent, while each specialist keeps its own state schema, permissions, model tier, and safety limits.
+
+## Register a specialist graph
+
+The database-chat resource is one specialist. The source test uses `GraphRegistry.add` before exercising the graph through its public runtime surface.
+
+```ts
+import { GraphRegistry } from "@langgraph-toolkit/core";
+import { databaseChatGraph } from "./index.js";
+
+const registry = new GraphRegistry();
+registry.add(databaseChatGraph);
+
+const databaseAgent = registry.get("database-chat");
+if (!databaseAgent) throw new Error("database-chat graph was not registered");
+
+const result = await databaseAgent.run(
+  { question: "What is the order status?" },
+  {
+    actor: { id: "reader-1", roles: ["reader"] },
+  }
+);
+```
+
+The supervisor should delegate by a typed intent, not by string matching on a model response. Each delegated graph returns a typed output or a typed interrupt. Shared actor, variables, globals, token budget, and checkpoint options are passed through the runtime boundary.
+
+## When to use it
+
+Use multiple agents when responsibilities have different permissions, model tiers, data sources, or failure policies. Keep one graph when the steps share one state contract and one safety envelope. The goal is traceable ownership, not a larger number of agents.

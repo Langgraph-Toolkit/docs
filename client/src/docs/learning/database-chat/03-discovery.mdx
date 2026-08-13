@@ -1,0 +1,78 @@
+---
+slug: learning-database-chat-03-discovery
+route: /learning/database-chat/03-discovery
+section: learning
+order: 220
+parent: database-chat-index
+title: 03. Discover the approved schema
+description: Let the discover node inspect MCP tools and resources, then normalize schema evidence before planning a query.
+keywords:
+  [
+    learning,
+    database-chat,
+    discovery,
+    schema,
+    resources,
+    tools,
+    policy,
+    get_schema,
+    listTools,
+    listResources,
+  ]
+aliases: [schema discovery, introspection, database metadata, approved schema]
+source: examples/database-chat/mcp.ts, examples/database-chat/tools.ts, examples/database-chat/nodes.ts
+---
+
+# 03. Discover the approved schema
+
+## Purpose
+
+Discovery is a runtime step, not a prompt assumption. The MCP declaration restricts tools, the gateway exposes negotiated metadata, and `createGetSchemaTool` validates the structured result before it enters graph state.
+
+## Source map
+
+- `mcp.ts` exposes the local server metadata and the `mcp://database/schema` resource.
+- `tools.ts` converts the raw `get_schema` result into `DatabaseSchema`.
+- `nodes.ts` calls the typed schema tool in the `discover` node and filters tables by permission.
+
+## Observe the MCP boundary first
+
+```ts
+import type { McpGateway } from "@langgraph-toolkit/mcp";
+
+export async function inspectDatabaseBoundary(database: McpGateway): Promise<{
+  readonly tools: readonly string[];
+  readonly resources: readonly string[];
+}> {
+  const tools = await database.listTools();
+  const resources = await database.listResources();
+
+  return {
+    tools: tools.map(tool => tool.name),
+    resources: resources.map(resource => resource.uri),
+  };
+}
+```
+
+## Normalize the approved schema through the typed wrapper
+
+```ts
+import type { McpGateway } from "@langgraph-toolkit/mcp";
+import type {
+  DatabaseChatGlobal,
+  DatabaseSchema,
+} from "../../../../../../examples/database-chat/types.js";
+import { createGetSchemaTool } from "../../../../../../examples/database-chat/tools.js";
+
+export async function discoverApprovedSchema(
+  database: McpGateway,
+  global: DatabaseChatGlobal
+): Promise<DatabaseSchema> {
+  const schemaTool = createGetSchemaTool(database, global);
+  return schemaTool.execute({});
+}
+```
+
+The `discover` node filters the result with `state.permission.allowedTables`. Planning must stop with a typed `datasource_unavailable`, `need_clarification`, or `unauthorized` status when evidence is missing.
+
+Expected signal: the state contains schema evidence with only approved tables. Continue to [04. Plan and validate a read-only query](/learning/database-chat/04-plan-validate).

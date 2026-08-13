@@ -1,0 +1,51 @@
+---
+slug: guide-checkpoint
+route: /guides/checkpoint
+section: api
+order: 150
+parent: guides-index
+title: checkpoint and resume
+description: Persist a typed run boundary so an interrupted graph can be inspected and resumed by the host adapter.
+keywords:
+  [checkpoint, resume, interrupt, ask-answer, HITL, mongo, mysql, sqlite, redis]
+---
+
+# checkpoint and resume
+
+## Goal
+
+Treat persistence as an adapter boundary. The graph emits an interrupt; the selected checkpointer stores the run; the host resumes with a typed answer.
+
+```ts
+import { defineGraph, interrupt, node } from "@langgraph-toolkit/core";
+
+interface State {
+  approved: boolean;
+}
+interface Input {
+  request: string;
+}
+interface Approval {
+  kind: "approval";
+  request: string;
+}
+const graph = defineGraph<State, Input, State, { interrupt: Approval }>({
+  name: "checkpointed-approval",
+  state: { approved: false },
+  schemas: { interrupt: { parse: value => value as Approval } },
+  nodes: {
+    review: node(
+      async ({ input }) =>
+        interrupt<Approval>({ kind: "approval", request: input.request }),
+      { label: "Await approval", risk: "write" }
+    ),
+  },
+  edges: [{ from: "review", to: "END", label: "Resume complete" }],
+});
+const run = await graph.run(
+  { request: "publish report" },
+  { threadId: "thread-01" }
+);
+```
+
+SQLite, MySQL, MongoDB, and Redis belong in `@langgraph-toolkit/adapter-checkpointers`, not inside the graph definition.

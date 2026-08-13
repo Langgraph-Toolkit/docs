@@ -1,0 +1,102 @@
+---
+slug: learning-database-chat-07-approval
+route: /learning/database-chat/07-approval
+section: learning
+order: 260
+parent: database-chat-index
+title: 07. Pause for typed human approval
+description: Use a gate, an interrupt payload, a checkpoint, and a typed human response before returning a database answer.
+keywords:
+  [
+    learning,
+    database-chat,
+    approval,
+    gate,
+    interrupt,
+    checkpoint,
+    resume,
+    human-in-the-loop,
+    ask-answer,
+    permissions,
+  ]
+aliases:
+  [HITL, human approval, human in the loop, resume run, checkpoint approval]
+source: examples/database-chat/graph.ts, examples/database-chat/nodes.ts, examples/database-chat/test.ts
+---
+
+# 07. Pause for typed human approval
+
+## Purpose
+
+Approval is a typed pause, not an exception and not an untyped boolean. The `approval` node asks for `DatabaseChatContracts["interrupt"]`, the checkpointer stores the pending state, and a later run supplies `humanResponse`.
+
+## Source map
+
+- `graph.ts` creates `approvalGate` and attaches it to the approval node with `risk: "write"`.
+- `nodes.ts` calls `ctx.ask` with `database-answer-review` and reads `ctx.answer` on resume.
+- `test.ts` asserts interruption, resumes with a typed response, and asserts completion.
+
+## Define the gate and approval node contract
+
+```ts
+import { gate, node } from "@langgraph-toolkit/core";
+import type {
+  DatabaseChatContracts,
+  DatabaseChatState,
+} from "../../../../../../examples/database-chat/types.js";
+
+const approvalGate = gate<
+  DatabaseChatState,
+  DatabaseChatContracts["interrupt"]
+>("database-answer-approval", async state => {
+  if (state.answer === undefined)
+    return { kind: "deny", reason: "No answer exists to approve." };
+  return { kind: "allow" };
+});
+
+const approvalNode = node<DatabaseChatState>(
+  async (state, ctx) => {
+    if (ctx.global.approvalRequired !== true || state.answer === undefined) {
+      return { approved: true, status: "completed" };
+    }
+    if (ctx.answer?.approved === true) {
+      return {
+        approved: true,
+        approvalNote: ctx.answer.note,
+        status: "completed",
+      };
+    }
+    ctx.ask({
+      kind: "database-answer-review",
+      prompt: "Approve this database answer before returning it.",
+      payload: {
+        kind: "database-answer-review",
+        question: state.question,
+        citations: state.citations,
+      },
+    });
+    return { approved: false, status: "awaiting_approval" };
+  },
+  { label: "Human approval", gate: approvalGate, risk: "write" }
+);
+```
+
+## Exercise the checkpoint and resume path
+
+```ts
+const first = await databaseChatGraph.run(
+  { question: "What is the refund policy?" },
+  { actor, threadId, checkpoint }
+);
+
+expectInterrupted(first);
+
+const resumed = await databaseChatGraph.run(
+  { question: "What is the refund policy?" },
+  { actor, threadId, checkpoint, humanResponse: { approved: true, note: null } }
+);
+
+expectDone(resumed);
+```
+
+Expected signal: the first run is interrupted with a checkpoint, and only the resumed run reaches `completed`. Continue to [08. Compose the graph and verify the trace](/learning/database-chat/08-graph-test).
