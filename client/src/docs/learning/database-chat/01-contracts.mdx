@@ -4,222 +4,97 @@ route: /learning/database-chat/01-contracts
 section: learning
 order: 200
 parent: database-chat-index
-title: 01. Define the database-chat contracts
-description: Map the SRS boundaries to explicit input, output, row, approval, clarification, and interrupt contracts before writing nodes.
+title: 01. Use the typed database agent contract
+description: Start from the package-owned input, output, row, approval, and interrupt contracts instead of rebuilding them inside the example.
 keywords:
   [
     learning,
     database-chat,
-    SRS,
+    MCP,
     contracts,
     schema,
     input,
     output,
     interrupt,
     approval,
-    clarification,
-    parameters,
+    typed API,
   ]
 aliases: [contracts, schemas, typed input, typed output, database schema]
-source: examples/database-chat/types.ts, examples/database-chat/schemas.ts
+source: packages/community/src/database/agent.ts, packages/community/src/database/tools.ts
 ---
 
-# 01. Define the database-chat contracts
+# 01. Use the typed database agent contract
 
 ## Purpose
 
-The SRS becomes executable only when every boundary has a named type and a parser. This module maps directly to `examples/database-chat/types.ts` and `examples/database-chat/schemas.ts`. Later nodes must reuse these shapes instead of inventing a second input or interrupt format.
+The example does not define a second database-agent type system. The MCP package owns the workflow contract, while the community package adds provider inference. This keeps the example focused on composition and lets every host use the same input, output, state, interrupt, and stream types.
 
 ## Source map
 
-- `types.ts` owns `DatabaseChatInput`, `DatabaseAnswer`, `DatabaseRow`, `ApprovalRequest`, and `DatabaseClarificationRequest`.
-- `schemas.ts` owns runtime validation for those types.
-- `graph.ts` passes the input, output, and interrupt schemas to `defineGraph`.
+- `packages/community/src/database/agent.ts` exports `DatabaseMcpInput`, `DatabaseMcpAnswer`, `DatabaseMcpInterrupt`, `DatabaseMcpAgent`, and the database policy contracts.
+- `packages/community/src/database/tools.ts` exports `McpDatabaseRow`, schema, query, result contracts, and the deterministic memory gateway.
+- `packages/community/src/database.ts` exposes the explicit `@langgraph-toolkit/community/database` convenience subpath and its `createDatabaseAgent` factory.
+- `examples/projects/express/src/database-chat/resource.ts` is only a thin composition facade. The Fastify, NestJS, and StruxJS projects keep the same resource boundary in their own source trees.
 
-## Define the public types
-
-```ts
-// File: examples/database-chat/types.ts
-import type { ChatMessage, JsonObject } from "@langgraph-toolkit/core";
-
-export type DatabaseIntent =
-  | "lookup"
-  | "aggregate"
-  | "compare"
-  | "trend"
-  | "drilldown"
-  | "metadata"
-  | "follow_up"
-  | "explain"
-  | "unsupported";
-
-export interface DatabaseChatInput {
-  readonly question: string;
-  readonly conversation?: readonly ChatMessage[];
-}
-
-export type DatabaseRow = JsonObject & {
-  readonly id: string;
-  readonly table: string;
-  readonly title: string;
-  readonly body: string;
-  readonly metadata: JsonObject;
-};
-
-export type DatabaseAnswer = JsonObject & {
-  readonly text: string;
-  readonly citations: readonly string[];
-  readonly intent: DatabaseIntent;
-  readonly grounded: boolean;
-  readonly rowCount: number;
-};
-
-export type ApprovalRequest = JsonObject & {
-  readonly kind: "database-answer-review";
-  readonly question: string;
-  readonly citations: readonly string[];
-};
-
-export type DatabaseClarificationRequest = JsonObject & {
-  readonly kind: "database-clarification";
-  readonly question: string;
-  readonly missing: readonly string[];
-};
-
-export type DatabaseInterrupt = ApprovalRequest | DatabaseClarificationRequest;
-```
-
-## Add runtime schemas at the boundary
+## Create a typed agent without local schemas
 
 ```ts
-// File: examples/database-chat/schemas.ts
-import { schema, type JsonValue } from "@langgraph-toolkit/core";
-import type {
-  DatabaseAnswer,
-  DatabaseChatInput,
-  DatabaseInterrupt,
-  DatabaseRow,
-} from "./types.js";
+import {
+  createMemoryGateway,
+  type DatabaseMcpAnswer,
+  type DatabaseMcpInput,
+  type DatabaseMcpInterrupt,
+  type McpDatabaseRow,
+} from "@langgraph-toolkit/community/database";
 
-function objectValue(
-  value: JsonValue,
-  name: string
-): Record<string, JsonValue> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(`${name} must be an object`);
-  }
-  return value as Record<string, JsonValue>;
-}
+const rows: readonly McpDatabaseRow[] = [
+  {
+    id: "doc-1",
+    table: "documents",
+    title: "Refund policy",
+    body: "Refunds are available within thirty days.",
+  },
+];
 
-export const databaseChatInputSchema = schema<DatabaseChatInput>(
-  "DatabaseChatInput",
-  value => {
-    const object = objectValue(value, "input");
-    if (typeof object.question !== "string" || object.question.trim() === "") {
-      throw new Error("input.question must be a non-empty string");
-    }
-    return { question: object.question, conversation: [] };
-  }
-);
-
-export const databaseRowSchema = schema<DatabaseRow>("DatabaseRow", value => {
-  const object = objectValue(value, "row");
-  if (
-    typeof object.id !== "string" ||
-    typeof object.table !== "string" ||
-    typeof object.title !== "string" ||
-    typeof object.body !== "string"
-  ) {
-    throw new Error("row fields are invalid");
-  }
-  return {
-    id: object.id,
-    table: object.table,
-    title: object.title,
-    body: object.body,
-    metadata: {},
-  };
+const agent = await createDatabaseAgent({
+  mcp: createMemoryGateway(rows),
 });
 
-export const databaseAnswerSchema = schema<DatabaseAnswer>(
-  "DatabaseAnswer",
-  value => {
-    const object = objectValue(value, "answer");
-    if (
-      typeof object.text !== "string" ||
-      !Array.isArray(object.citations) ||
-      typeof object.grounded !== "boolean" ||
-      typeof object.rowCount !== "number"
-    ) {
-      throw new Error("answer fields are invalid");
-    }
-    return {
-      text: object.text,
-      citations: [],
-      intent: "lookup",
-      grounded: object.grounded,
-      rowCount: object.rowCount,
-    };
-  }
-);
+const input: DatabaseMcpInput = {
+  question: "What is the refund policy?",
+};
 
-export const databaseInterruptSchema = schema<DatabaseInterrupt>(
-  "DatabaseInterrupt",
-  value => {
-    const object = objectValue(value, "interrupt");
-    if (
-      object.kind === "database-answer-review" &&
-      typeof object.question === "string" &&
-      Array.isArray(object.citations)
-    ) {
-      return {
-        kind: "database-answer-review",
-        question: object.question,
-        citations: [],
-      };
-    }
-    if (
-      object.kind === "database-clarification" &&
-      typeof object.question === "string" &&
-      Array.isArray(object.missing)
-    ) {
-      return {
-        kind: "database-clarification",
-        question: object.question,
-        missing: [],
-      };
-    }
-    throw new Error("interrupt payload is invalid");
-  }
-);
+const result = await agent.run(input, {
+  actor: { id: "reader-1", roles: ["reader"] },
+});
+
+const answer: DatabaseMcpAnswer | undefined = result.output;
+const interrupt: DatabaseMcpInterrupt | undefined = result.interrupt?.payload;
+
+console.log({ stoppedReason: result.stoppedReason, answer, interrupt });
+await agent.close();
 ```
 
-## Verify the boundary before a model or node runs
+The `DatabaseMcpInput` contract accepts a question and optional conversation. `DatabaseMcpAnswer` reports the final text, citations, intent, grounding status, and row count. An interrupt is a typed approval or clarification payload. No local `types.ts` or `schemas.ts` file is necessary.
+
+## Generic rows, inferred columns
+
+Rows require only stable `id` and `table` fields. Additional JSON fields become schema columns at runtime:
 
 ```ts
-const input = databaseChatInputSchema.parse({
-  question: "Which approved records changed this week?",
-});
-const row = databaseRowSchema.parse({
-  id: "r-1",
-  table: "records",
-  title: "Approved record",
-  body: "...",
-  metadata: {},
-});
-const answer = databaseAnswerSchema.parse({
-  text: "No records found.",
-  citations: [],
-  grounded: true,
-  rowCount: 0,
-});
-const interrupt = databaseInterruptSchema.parse({
-  kind: "database-clarification",
-  question: input.question,
-  missing: ["timeRange"],
-});
+import type { McpDatabaseRow } from "@langgraph-toolkit/community/database";
 
-console.log({ input, row, answer, interrupt });
+const row: McpDatabaseRow = {
+  id: "course-1",
+  table: "courses",
+  name: "SQL fundamentals",
+  published: true,
+  metadata: { level: "beginner" },
+};
 ```
 
-Expected signal: invalid input fails at the schema boundary before `intake` or any model call runs. Continue to [02. Declare the MCP database boundary](/learning/database-chat/02-mcp).
+The package validates the input and output boundary before graph nodes execute. The example does not duplicate row validators or assume columns such as `title` and `body`.
+
+## Why the example is intentionally small
+
+The old example-owned `types.ts` and `schemas.ts` made the sample look complete while silently duplicating framework behavior. The current source map is limited to fixtures, an MCP boundary, a resource facade, a host definition bridge, and contributor tests. Continue to [02. Declare the MCP database boundary](/learning/database-chat/02-mcp).

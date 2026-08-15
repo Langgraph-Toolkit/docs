@@ -1,0 +1,26 @@
+---
+slug: troubleshooting-interrupt-resume
+route: /troubleshooting/interrupt-resume
+section: troubleshooting
+order: 83
+parent: troubleshooting-index
+title: Recover interrupts, resume and streams
+description: Diagnose paused workflows by preserving a stable thread identifier, using checkpoint storage and resuming through the compiled graph contract.
+keywords: [interrupt, resume, stream, checkpoint, threadId, approval, SSE]
+aliases:
+  [resume error, workflow paused, missing stream event, human in the loop error]
+source: packages/core/src/types.ts, packages/core/src/graph-api.ts, packages/adapter-checkpointers/src/index.ts
+---
+
+# Recover interrupts, resume and streams
+
+An interrupt is a normal graph outcome, not an HTTP error. The workflow must receive a stable `threadId`; a durable application must also configure checkpoint persistence before invoking the protected path. The host stores the thread identifier with its review record and later resumes that exact graph thread.
+
+| Symptom                            | Likely cause                                                    | Recovery                                                                           |
+| ---------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Resume cannot find state           | Thread identifier changed or no durable checkpointer            | Generate one business-stable `threadId` and configure persistence before invoking. |
+| Protected node ran immediately     | Approval targets the wrong node or its predicate returned false | Check `before` and `when` on `.approval()`.                                        |
+| UI received no useful pause detail | Host discarded the interrupt event                              | Stream and persist the interrupt payload before returning the review response.     |
+| Final token is missing             | Stream consumer stopped after a step event                      | Consume the entire `AsyncIterable` and handle final output or error events.        |
+
+Use [interrupts](/concepts/interrupt) for the lifecycle contract and [checkpointing](/guides/checkpoint) for driver selection.

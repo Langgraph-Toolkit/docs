@@ -1,0 +1,29 @@
+---
+slug: learning-struxjs-database-chat
+route: /learning/struxjs
+section: learning
+kind: index
+order: 130
+parent: learning-index
+title: StruxJS database-chat course
+description: Build a StruxJS database-chat application with scanner-discovered agent resources and the StruxJS runtime adapter.
+keywords:
+  [StruxJS, database chat, agent scanner, provider, SSE, adapter, course]
+aliases:
+  [StruxJS course, Strux agent, StruxJS chat backend, build StruxJS AI app]
+source: examples/projects/strux/app/Agents/database-chat/resource.ts, examples/projects/strux/bootstrap.ts, examples/projects/strux/README.md
+---
+
+# StruxJS database-chat course
+
+This course uses the StruxJS convention of scanner-discovered agent resources. The resource default-exports a ready database-chat facade under `app/Agents`, while the bootstrap registers all discovered agents with the adapter provider and publishes run and stream routes.
+
+| Module       | Outcome                                                    | Source of truth                   |
+| ------------ | ---------------------------------------------------------- | --------------------------------- |
+| 1. Resource  | Place one default-exported resource under the scanner path | `app/Agents/database-chat/`       |
+| 2. Bootstrap | Scan agents and register `createStruxJSAdapter`            | `bootstrap.ts`                    |
+| 3. Operate   | Serve list, run and stream routes                          | `bootstrap.ts` and project README |
+
+Run `pnpm dev` from `examples/projects/strux` after copying `.env.example` to `.env`. The project was initialized as a StruxJS application, so preserve its application and provider lifecycle rather than treating it as an Express project.
+
+Start with [module 1: compose the resource](/learning/struxjs/01-resource).

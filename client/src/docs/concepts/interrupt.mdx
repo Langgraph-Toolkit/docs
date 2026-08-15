@@ -17,49 +17,52 @@ keywords:
     threadId,
   ]
 aliases: [pause graph, human loop, HITL, ask answer]
-source: examples/database-chat/test.ts, packages/core/src/types.ts
+source: packages/core/src/graph-api.ts, packages/adapter-checkpointers/src/index.ts
 ---
 
 # Interrupt and resume
 
-An interrupt is a typed runtime result, not an exception that the application has to parse from a string. The compiled graph returns `stoppedReason: "interrupt"`, a pending `interrupt` payload, and a checkpoint identified by the same `threadId` that will be used for resume.
+An interrupt is a typed runtime result, not an exception parsed from a string. The compiled graph returns `stoppedReason: "interrupt"`, a pending `interrupt` payload, and a checkpoint identified by the same `threadId` that will be used for resume.
 
 ## Complete runtime flow
 
-The database-chat example proves this flow in `examples/database-chat/test.ts`. The first run uses the real graph resource and the memory checkpointer. The second run supplies the answer contract expected by the approval boundary.
+Configure the pause and checkpoint once when building the workflow. The host then passes only normal input and a stable `threadId`; after displaying the payload, it resumes the same compiled workflow with the human response.
 
 ```ts
-import { MemoryCheckpointer, type Actor } from "@langgraph-toolkit/core";
-import { databaseChatGraph } from "./index.js";
+import { createState, createWorkflow } from "@langgraph-toolkit/core";
+import { createPersistence } from "@langgraph-toolkit/adapter-checkpointers";
 
-const actor: Actor = { id: "database-user", roles: ["reader"] };
-const checkpoint = new MemoryCheckpointer();
-const threadId = "database-chat-example";
-const input = { question: "What is the refund policy?" };
+const state = createState({ request: "", approved: false });
+const persistence = createPersistence();
 
-const first = await databaseChatGraph.run(input, {
-  actor,
-  threadId,
-  checkpoint,
-});
-if (first.stoppedReason !== "interrupt") {
-  throw new Error(`Expected approval interrupt, got ${first.stoppedReason}`);
-}
+const workflow = createWorkflow("review", { state })
+  .node("publish", async current => ({ approved: current.approved }))
+  .start("publish")
+  .approval({
+    before: "publish",
+    text: "Approve this request?",
+    allowReject: true,
+  })
+  .checkpoint(persistence)
+  .compile();
 
-const resumed = await databaseChatGraph.run(input, {
-  actor,
-  threadId,
-  checkpoint,
-  humanResponse: { approved: true, note: null },
-});
+const threadId = "review-01";
+const first = await workflow.invoke(
+  { request: "publish report" },
+  { threadId }
+);
 
-if (resumed.stoppedReason !== "done") {
-  throw new Error(`Expected completed run, got ${resumed.stoppedReason}`);
+if (first.stoppedReason === "interrupt") {
+  const resumed = await workflow.resume(threadId, {
+    approved: true,
+    note: "Reviewed",
+  });
+  console.log(resumed.state.approved);
 }
 ```
 
-The important boundary is the typed `humanResponse`. An application can render `first.interrupt`, collect a decision, and call `run` again without reconstructing internal graph state. The same contract works with MongoDB, MySQL, SQLite, Redis, or a custom `Checkpointer` implementation.
+The important boundary is the typed resume payload. An application can render `first.interrupt`, collect a decision, and call `resume` without rebuilding internal graph state. The same contract works with the local default, SQLite, PostgreSQL, MySQL, Redis, MongoDB, or a custom `Checkpointer` implementation.
 
 ## Failure signals
 
-Use `stoppedReason` for control flow. Treat `interrupt` as a user-facing pending action, `cancelled` as an operational stop, `safety` as a bounded-runtime failure, and `error` as an execution failure. Do not infer these states from a text message.
+Use `stoppedReason` for control flow. Treat `interrupt` as a user-facing pending action, `cancelled` as an operational stop, `safety` as a bounded-runtime failure, and `error` as an execution failure. Do not infer these states from response text.

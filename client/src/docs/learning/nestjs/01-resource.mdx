@@ -1,0 +1,27 @@
+---
+slug: learning-nestjs-resource
+route: /learning/nestjs/01-resource
+section: learning
+order: 121
+parent: learning-nestjs-database-chat
+title: NestJS module 1: compose one resource
+description: Create the database-chat runtime once and pass it into NestJS through a dynamic adapter module.
+keywords: [NestJS resource, database-chat, createDbResource, MCP, dynamic module]
+aliases: [Nest database chat resource, NestJS agent resource]
+source: examples/projects/nest/src/database-chat/index.ts, examples/projects/nest/src/database-chat/resource.ts, examples/projects/nest/src/main.ts
+---
+
+# NestJS module 1: compose one resource
+
+Create the resource at bootstrap before constructing the Nest application. This prevents providers, MCP connectors and graph runtime from being rebuilt per controller request. It also gives application shutdown one owner for the resource close lifecycle.
+
+```ts
+import { createDbResource } from "./database-chat/resource.js";
+
+const resource = await createDbResource();
+// AppModule.withDatabaseChat(resource) receives this exact instance.
+```
+
+The resource retains the same domain layout as the other projects: MCP declaration, deterministic fixtures, resource composition and a public factory. Nest-specific decorators and DTOs stay outside this directory.
+
+Next, register the resource in [module 2: dynamic module and controller](/learning/nestjs/02-module-controller).

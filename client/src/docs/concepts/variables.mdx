@@ -17,7 +17,7 @@ aliases:
     global config,
     pass variables,
   ]
-source: packages/core/src/types.ts, examples/database-chat/config.ts, examples/database-chat/graph.ts
+source: packages/core/src/graph-api.ts, packages/core/src/types.ts, packages/community/src/database/agent.ts, examples/projects/express/src/database-chat/resource.ts
 ---
 
 # Variables, globals, and parameters
@@ -29,13 +29,16 @@ Langgraph-Toolkit separates four concerns. Input is the request contract. State 
 `RunOptions` exposes `variables` and `global` as separate objects. The graph definition can provide defaults, while a run can provide an override for the current request.
 
 ```ts
-import { databaseChatGraph } from "./index.js";
+import { createDatabaseChatResource } from "./resource.js";
 
-const result = await databaseChatGraph.run(
+const resource = await createDatabaseChatResource({
+  policy: { maxRows: 5 },
+});
+
+const result = await resource.run(
   { question: "What is the order status?" },
   {
     threadId: "order-status-42",
-    variables: { maxRows: 5 },
     global: { application: "support-console", region: "eu-west-1" },
   }
 );
@@ -43,9 +46,10 @@ const result = await databaseChatGraph.run(
 if (result.stoppedReason !== "done") {
   throw new Error(`database-chat did not finish: ${result.stoppedReason}`);
 }
+await resource.close();
 ```
 
-The database-chat config layer derives defaults such as `maxRows`, `maxQueryCost`, `maxRepairAttempts`, and `approvalRequired`. Runtime variables should override only values the caller is allowed to control. Policy and safety limits must remain server-owned.
+The database MCP agent derives defaults such as `maxRows`, `maxQueryCost`, `maxRepairAttempts`, dialect, schema columns, and approval behavior. `policy` contains only deployment-specific overrides. Per-run variables and globals remain available through the generic core runtime, while database safety limits remain server-owned.
 
 ## Node context
 

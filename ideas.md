@@ -83,3 +83,7 @@ Wordmark là chữ `Langgraph-Toolkit` với dấu slash signal nhỏ trước T
 - Use Signal Archive as the only visual direction for the first release.
 - Keep the documentation page light, high-contrast, and utilitarian rather than using a dark neon developer aesthetic.
 - Use generated abstract graph trace artwork only as a restrained hero texture; the content remains the primary visual.
+- Treat every major documentation section as an indexed archive record with a visible record marker, source/status metadata, or trace divider.
+- Use the right annotation rail as a record inspector with page identity, record status, source signal, path scope, adjacent signal, and local section anchors where available.
+- Make homepage route cards read as archive records through record IDs, source labels, and trace-like connector logic rather than generic feature marketing.
+- Reserve Signal Orange `#dc6b38` for risk, unresolved routes, interrupt states, and warnings; use Signal Verdigris for ordinary navigation and decision labels.

@@ -1,0 +1,66 @@
+---
+slug: use-case-classification-routing
+route: /use-cases/classification-routing
+section: use-cases
+order: 72
+parent: use-cases-index
+title: Classification and bounded routing
+description: Route typed work to known branches with an LLM-backed intent or explicit policy, while keeping all legal destinations visible at graph definition time.
+keywords:
+  [
+    classification,
+    intent,
+    route,
+    routing,
+    triage,
+    dispatch,
+    intent detect,
+    multilingual,
+  ]
+aliases:
+  [
+    intent detection,
+    classify request,
+    route user request,
+    triage workflow,
+    semantic router,
+  ]
+source: packages/core/src/graph-api.ts, packages/core/src/types.ts, packages/community/src/providers.ts
+---
+
+# Classification and bounded routing
+
+Classification is a workflow concern when the result determines a downstream responsibility. Typical examples include customer request triage, document type extraction, moderation routing, support escalation and selecting a specialist agent. Do not parse natural-language intent with regular expressions. Use a deterministic policy when the input is already structured, or a model-backed classifier when the request may be multilingual, incomplete or misspelled.
+
+## Make destinations explicit
+
+The fluent `.route()` capability records the allowed destinations as a static route map. That keeps the graph auditable even when the upstream classifier is model-backed.
+
+```ts
+import { createState, createWorkflow } from "@langgraph-toolkit/core";
+
+const triage = createWorkflow("support-triage", {
+  state: createState({ message: "", intent: "", answer: "" }),
+})
+  .node("classify", async state => ({
+    intent: state.message.includes("invoice") ? "billing" : "support",
+  }))
+  .node("billing", async () => ({ answer: "Billing specialist selected." }))
+  .node("support", async () => ({ answer: "Support specialist selected." }))
+  .route({ billing: "billing", support: "support" })
+  .build();
+```
+
+The example keeps classification deterministic so its topology is easy to read. Replace only the body of `classify` with an injected provider or Community model when natural language requires semantic intent detection. Keep the returned label bounded to the route map rather than allowing an arbitrary model string to become a node name.
+
+## Design the contract first
+
+| Decision   | Recommended contract                                                            |
+| ---------- | ------------------------------------------------------------------------------- |
+| Input      | Preserve original text in one field such as `message`.                          |
+| Intent     | Store a bounded string union such as `billing`, `support` or `escalate`.        |
+| Confidence | Store a number or explicit `needsReview` flag when routing can be uncertain.    |
+| Fallback   | Send unknown intent to a visible `review` node, never a fabricated destination. |
+| Policy     | Guard privileged paths before side effects.                                     |
+
+For independent specialists that need task assignment, continue with [multi-agent coordination](/use-cases/multi-agent). For a human decision before an irreversible branch, use [approval workflows](/use-cases/approval-workflows).

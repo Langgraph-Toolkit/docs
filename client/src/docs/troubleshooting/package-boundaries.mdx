@@ -1,0 +1,35 @@
+---
+slug: troubleshooting-package-boundaries
+route: /troubleshooting/package-boundaries
+section: troubleshooting
+order: 81
+parent: troubleshooting-index
+title: Choose the correct package boundary
+description: Resolve missing imports and duplicate configuration by placing graph, MCP, Community, persistence and host concerns in their intended package.
+keywords:
+  [package boundary, import error, core, mcp, community, adapter, checkpointer]
+aliases:
+  [
+    where does this function live,
+    missing export,
+    wrong import,
+    package ownership,
+  ]
+source: packages/core/src/index.ts, packages/mcp/src/index.ts, packages/community/src/index.ts, packages/adapter-checkpointers/src/index.ts
+---
+
+# Choose the correct package boundary
+
+Most import confusion comes from asking one package to own a concern that belongs to another. The root Core package is intentionally framework and provider neutral. It should not import a server transport, database driver or provider SDK for an application.
+
+| Need                                                                            | Import from                                              |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| State, node, edge, graph, stream, interrupt, model and agent contracts          | `@langgraph-toolkit/core`                                |
+| Named remote servers, Streamable HTTP, MCP tool discovery and async credentials | `@langgraph-toolkit/mcp`                                 |
+| Provider inference, model pools, RAG and optional domain presets                | `@langgraph-toolkit/community` or its explicit subpath   |
+| Durable SQL, Redis or Mongo checkpoint implementation                           | `@langgraph-toolkit/adapter-checkpointers`               |
+| HTTP and lifecycle mounting                                                     | The adapter matching Express, Fastify, NestJS or StruxJS |
+
+Do not deep-import package source files to obtain an internal helper. If a public factory is missing, record the use case and add it through the package's contributor path instead of coupling the application to an unversioned source path.
+
+Next, read [MCP credentials](/troubleshooting/mcp-credentials) for remote gateway failures, or [Core facades](/guides/core-facades) to choose a framework-neutral capability.

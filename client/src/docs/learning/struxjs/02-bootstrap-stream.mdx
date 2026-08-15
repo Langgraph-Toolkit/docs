@@ -1,0 +1,33 @@
+---
+slug: learning-struxjs-bootstrap-stream
+route: /learning/struxjs/02-bootstrap-stream
+section: learning
+order: 132
+parent: learning-struxjs-database-chat
+title: StruxJS module 2: bootstrap and stream routes
+description: Scan agent resources, register createStruxJSAdapter and publish the standard list, run and stream endpoints.
+keywords: [StruxJS, createStruxJSAdapter, registerAgents, streamReply, bootstrap, SSE]
+aliases: [StruxJS SSE, StruxJS adapter, Strux bootstrap, Strux agent routes]
+source: examples/projects/strux/bootstrap.ts, packages/adapter-struxjs/src/index.ts
+---
+
+# StruxJS module 2: bootstrap and stream routes
+
+The bootstrap scans agent resources once, creates one adapter runtime and registers its provider class into the application lifecycle. It then uses the framework router for list, run and stream boundaries.
+
+```ts
+const { runtime } = await registerAgents(path.join(__dirname, "app", "Agents"));
+const adapter = createStruxJSAdapter(runtime);
+
+app.registerProviders([HttpServiceProvider, adapter.providerClass]);
+await app.bootstrap();
+
+Route.get("/agents", async () => adapter.runtime.list());
+Route.post("/agents/:name/run", async request =>
+  adapter.runtime.run(request.params.name ?? "", request.body)
+);
+```
+
+The example's `streamReply` helper bridges the runtime event stream to the StruxJS response. Keep thread identification in the request input or host boundary so the graph can resume the same durable workflow thread when needed.
+
+Return to [Learning](/learning) to select another host course, or read [framework adapters](/guides/framework-adapters) for the common boundary across all four hosts.

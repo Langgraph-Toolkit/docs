@@ -4,44 +4,46 @@ route: /guides/node
 section: api
 order: 110
 parent: guides-index
-title: node
-description: Add a typed execution step with state, input, global configuration, variables, labels, and a tier binding.
-keywords: [node, NodeFunction, context, tier, label, tool call]
+title: Node
+description: Add a typed execution step with inferred state, explicit labels, tools, intent and gate metadata when needed.
+keywords: [node, createNode, NodeFunction, context, tier, label, tool call]
 ---
 
-# node
+# Node
 
 ## Goal
 
-Keep one node responsible for one observable state transition.
+Keep one node responsible for one observable state transition. A plain function is sufficient for the common path. Use `createNode(...)` only when a step also needs metadata such as a stream label, model tier, typed tool binding, gate, or intent declaration.
 
 ```ts
-import { defineGraph, node } from "@langgraph-toolkit/core";
+import {
+  createNode,
+  createState,
+  createWorkflow,
+} from "@langgraph-toolkit/core";
 
-interface State {
-  question: string;
-  answer: string;
-}
-interface Input {
-  question: string;
-}
-
-const answerNode = node<State, Input>(
-  async ({ input, global, variables }) => ({
-    answer: `${global.prefix}: ${input.question} #${variables.requestCount}`,
-  }),
-  { label: "Compose answer", tier: "strong" }
-);
-const graph = defineGraph<State, Input, State>({
-  name: "typed-node",
-  state: { question: "", answer: "" },
-  schemas: {},
-  nodes: { answer: answerNode },
-  edges: [{ from: "answer", to: "END", label: "Complete" }],
-  variables: { requestCount: 1 },
-  global: { prefix: "Answer" },
+const state = createState({
+  question: "",
+  answer: "",
 });
-const result = await graph.run({ question: "What is a node?" });
+
+const answer = createNode(
+  async (current, context) => ({
+    answer: `Answer: ${current.question} (${context.threadId})`,
+  }),
+  {
+    stepLabel: "Compose answer",
+    tier: "strong",
+  }
+);
+
+const workflow = createWorkflow("typed-node", { state })
+  .node("answer", answer)
+  .start("answer")
+  .compile();
+
+const result = await workflow.invoke({ question: "What is a node?" });
+console.log(result.state.answer);
 ```
 
-External databases and models belong behind typed context or MCP gateways, not inside a backend adapter import.
+The runtime injects stable framework fields such as `threadId`, `runId`, `sessionId`, `messages`, `previousSteps`, `memory`, and `context`. Application code should add only its own domain state. Provider clients, database clients, and HTTP response handling remain outside the node and belong in a Community capability, MCP boundary, or host adapter.

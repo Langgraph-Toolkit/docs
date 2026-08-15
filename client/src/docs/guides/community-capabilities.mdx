@@ -1,0 +1,82 @@
+---
+slug: guide-community-capabilities
+route: /guides/community-capabilities
+section: api
+order: 170
+parent: guides-index
+title: Community providers, model pools and RAG
+description: Add provider presets and retrieval behavior without coupling Core to one vendor, hosted model, local endpoint or storage system.
+keywords:
+  [
+    Community,
+    Hugging Face,
+    OpenAI compatible,
+    model pool,
+    RAG,
+    autoRag,
+    provider,
+  ]
+aliases: [HuggingFace, Ollama, vLLM, TGI, LiteLLM, retrieval]
+---
+
+# Community providers, model pools and RAG
+
+## Goal
+
+Community is the extension layer for provider presets, open-source model deployments, model pools, retrieval defaults, and reusable use cases. It depends on Core contracts but has no web-framework dependency. Install it only when the application needs these conveniences.
+
+## Provider profiles and a tier registry
+
+```ts
+import {
+  createModelRegistry,
+  createOpenAICompatible,
+} from "@langgraph-toolkit/community";
+
+const local = createOpenAICompatible({
+  driver: "openai-compatible",
+  model: "local-instruct",
+  baseURL: "http://127.0.0.1:8080/v1",
+  temperature: 0.1,
+});
+
+const models = createModelRegistry({
+  tiers: {
+    cheap: {
+      driver: "huggingface",
+      model: "Qwen/Qwen3-8B",
+      tokenEnv: "HF_TOKEN",
+    },
+    strong: {
+      driver: "openai-compatible",
+      model: "local-instruct",
+      baseURL: "http://127.0.0.1:8080/v1",
+    },
+  },
+});
+
+console.log(local.name);
+console.log(models.tier("strong").name);
+```
+
+`createHuggingFace`, `createOpenAICompatible`, and `configFromEnv` are direct provider helpers. `createModelRegistry` keeps tier aliases stable and maps them to Community profiles or Core provider configs. `createModelPool` is the Community-owned pool facade; Core's `autoModel`, `autoMemory`, `autoCache`, `autoGuardrails`, `autoReliability`, `autoObservability`, and `autoEvaluation` remain portable defaults.
+
+## Ground an answer with RAG
+
+```ts
+import { createRAG } from "@langgraph-toolkit/community";
+
+const rag = createRAG({
+  retriever: {
+    retrieve: async query => [{ content: `Evidence related to: ${query}` }],
+  },
+});
+
+const { answer, documents } = await rag.answer("What does the policy cover?", {
+  topK: 3,
+});
+
+console.log(answer, documents);
+```
+
+`createRAG` returns a direct `answer(...)` method and `asSubgraph()` for composition into a Core workflow. `autoRag` offers the Community default. Retrieval can be vector, keyword, graph, file, remote, or a custom store as long as it implements `retrieve(query, options)`.

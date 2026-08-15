@@ -3,8 +3,8 @@ slug: providers
 route: /providers
 section: start
 order: 20
-title: Bind a model without binding the graph to a vendor
-description: Configure tier aliases, Hugging Face, OpenAI-compatible endpoints, model policy, and token metering at the host boundary.
+title: Add model policy without adding graph configuration
+description: Resolve tier aliases, Hugging Face, open-source, and OpenAI-compatible providers at one runtime boundary instead of repeating model configuration in nodes.
 keywords:
   [
     providers,
@@ -19,49 +19,37 @@ keywords:
     API key,
   ]
 aliases: [model selection, open-source models, HF, fal.ai, multiple models]
-source: packages/core/src/providers.ts, packages/core/src/types.ts
+source: packages/community/src/providers.ts, packages/core/src/types.ts
 ---
 
-# Bind a model without binding the graph to a vendor
+# Add model policy without adding graph configuration
 
-Nodes request a tier alias such as `cheap` or `strong`. The host maps that alias to a provider configuration.
+Nodes request a tier alias such as `cheap` or `strong`. The host maps that alias to a provider configuration once. A graph node does not know whether the selected provider is Hugging Face, Ollama, vLLM, TGI, LiteLLM, fal.ai, or an OpenAI-compatible endpoint.
 
 ```ts
-import {
-  ToolkitModelRegistry,
-  planTierResolver,
-  type LLMProviderConfig,
-} from "@langgraph-toolkit/core";
+import { createModelRegistry } from "@langgraph-toolkit/community";
 
-const tiers: Record<string, LLMProviderConfig> = {
-  cheap: {
-    driver: "huggingface",
-    model: "HuggingFaceTB/SmolLM3-3B",
-    apiKey: process.env.HF_TOKEN,
-    provider: "auto",
-    maxTokens: 256,
+const models = createModelRegistry({
+  tiers: {
+    cheap: {
+      driver: "huggingface",
+      model: "HuggingFaceTB/SmolLM3-3B",
+      tokenEnv: "HF_TOKEN",
+      provider: "auto",
+      maxTokens: 256,
+    },
+    strong: {
+      driver: "openai-compatible",
+      model: "Qwen/Qwen2.5-72B-Instruct",
+      baseURL: "https://router.huggingface.co/v1",
+      tokenEnv: "HF_TOKEN",
+      maxTokens: 512,
+    },
   },
-  strong: {
-    driver: "openai-compatible",
-    model: "Qwen/Qwen2.5-72B-Instruct",
-    baseURL: "https://router.huggingface.co/v1",
-    apiKey: process.env.HF_TOKEN,
-    maxTokens: 512,
-  },
-};
-
-const models = new ToolkitModelRegistry({
-  tiers,
-  meter: (tier, usage) => console.info({ tier, usage }),
 });
-const resolveTier = planTierResolver({ free: { strong: "cheap" }, pro: {} });
-const provider = models.tier(
-  resolveTier(
-    { id: "actor-1", claims: { plan: "free" } },
-    { tier: "strong" },
-    "database-chat"
-  )
-);
+const actor = { id: "actor-1", claims: { plan: "free" } };
+const tier = actor.claims.plan === "free" ? "cheap" : "strong";
+const provider = models.tier(tier);
 const result = await provider.chat([
   { role: "user", content: "Summarize one row." },
 ]);
@@ -69,3 +57,5 @@ console.log(result.content);
 ```
 
 `HF_TOKEN` is runtime configuration. It is never placed in a graph node or committed to source. Replace the provider configuration with Ollama, vLLM, TGI, LiteLLM, or another OpenAI-compatible endpoint without rewriting the graph.
+
+This is the escape hatch, not the default burden. A graph can run with the community provider inference path when environment variables identify DeepSeek, Hugging Face, or a compatible endpoint. Use an explicit registry when a product needs tier permissions, multiple models, token budgets, LoRA or fine-tuned model selection, or a custom fallback policy.

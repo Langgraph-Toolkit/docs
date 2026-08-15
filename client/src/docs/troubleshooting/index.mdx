@@ -1,0 +1,33 @@
+---
+slug: troubleshooting-index
+route: /troubleshooting
+section: troubleshooting
+kind: index
+order: 80
+title: Troubleshooting
+description: Find recovery records for package boundaries, MCP credentials, streaming, interrupt and checkpoint lifecycle issues.
+keywords:
+  [
+    troubleshooting,
+    errors,
+    installation,
+    MCP credentials,
+    resume,
+    stream,
+    checkpoint,
+  ]
+aliases: [help, debug, common errors, fix import, MCP error, resume error]
+source: packages/core/src/index.ts, packages/mcp/src/index.ts, packages/adapter-checkpointers/src/index.ts
+---
+
+# Troubleshooting
+
+Start with the symptom rather than the package name. Each record distinguishes an application boundary problem from a graph lifecycle problem, then links back to the canonical guide after the cause is identified.
+
+| Symptom                                                           | Read this record                                                            |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| An import is missing or the wrong package owns a feature          | [Choose the correct package boundary](/troubleshooting/package-boundaries)  |
+| A remote MCP server cannot authenticate, discover tools or close  | [Configure MCP credentials and lifecycle](/troubleshooting/mcp-credentials) |
+| A workflow paused but does not resume or its stream is incomplete | [Recover interrupts, resume and streams](/troubleshooting/interrupt-resume) |
+
+If a concern is not a recovery problem, return to the [API reference](/guides/api-reference) for ownership or [use cases](/use-cases) for a workload-level design.

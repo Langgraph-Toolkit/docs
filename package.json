@@ -10,7 +10,7 @@
     "start": "NODE_ENV=production node dist/index.js",
     "preview": "vite preview --host",
     "check": "tsc --noEmit",
-    "validate:docs": "node scripts/validate-docs.mjs",
+    "validate:docs": "node scripts/validate-docs.mjs && node scripts/validate-code-examples.mjs",
     "format": "prettier --write ."
   },
   "dependencies": {

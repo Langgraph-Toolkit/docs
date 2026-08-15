@@ -18,20 +18,21 @@ keywords:
     HITL,
   ]
 aliases: [database chat, course, SRS implementation, framework course]
-source: examples/database-chat/README.md, examples/database-chat/index.ts
+source: examples/README.md, examples/projects/express/src/database-chat/index.ts, examples/projects/fastify/src/database-chat/index.ts, examples/projects/nest/src/database-chat/index.ts, examples/projects/strux/app/Agents/database-chat/index.ts
 ---
 
 # Database-chat course
 
-This course turns the database-chat SRS into one coherent resource. Every module names the exact source file and exported symbol it explains. The sequence is executable: contracts come first, then the MCP boundary, discovery, planning, validation, bounded repair, retrieval, approval, and final E2E verification.
+This course turns the database-chat SRS into one coherent resource. Every module names the exact source file and exported symbol it explains. The sequence is executable: contracts come first, then the MCP boundary, discovery, planning, validation, bounded repair, retrieval, approval, and final E2E verification. The source is written once as a portable resource shape, then mounted independently by Express, Fastify, NestJS, and StruxJS projects.
 
 ## Course contract
 
 - The graph is framework-neutral and can run through plain TypeScript, Express, Fastify, NestJS, or StruxJS adapters.
+- The default path is zero-config: state is inferred, plain node functions are accepted, linear edges are derived, and graph-level runtime defaults are resolved once.
 - Database access is MCP-only. Credentials are resolved at connection time from environment variables, a secret store, or an application callback.
 - Every query is typed, permission-aware, read-only by policy, bounded by cost and rows, and traceable to structured evidence.
 - The final test covers checkpoint interruption, typed human approval, resume, and labeled stream events.
 
 ## How to use the framework courses
 
-Complete the shared modules before selecting a framework course. The adapter changes transport and lifecycle wiring. It does not redefine schemas, nodes, graph topology, permissions, MCP tools, or test contracts.
+Complete the shared modules before selecting a framework course. The adapter changes transport and lifecycle wiring. It does not redefine schemas, nodes, graph topology, permissions, MCP tools, or test contracts. If a host requires more configuration than the project bootstrap, keep that configuration at the adapter boundary instead of leaking it into the resource.

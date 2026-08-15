@@ -1,0 +1,39 @@
+---
+slug: learning-nestjs-module-controller
+route: /learning/nestjs/02-module-controller
+section: learning
+order: 122
+parent: learning-nestjs-database-chat
+title: NestJS module 2: dynamic module and controller
+description: Register the runtime through createNestJSAdapter, then keep the NestJS controller responsible only for DTO and SSE delivery.
+keywords: [NestJS, createNestJSAdapter, dynamic module, controller, SSE, graph service]
+aliases: [NestJS SSE, NestJS graph controller, Nest adapter]
+source: examples/projects/nest/src/app.module.ts, examples/projects/nest/src/app.controller.ts, packages/adapter-nestjs/src/index.ts
+---
+
+# NestJS module 2: dynamic module and controller
+
+The adapter produces a dynamic module. The example keeps it in an explicit factory so the resource instance and close callback remain visible at application composition time.
+
+```ts
+import { Module } from "@nestjs/common";
+import { createNestJSAdapter } from "@langgraph-toolkit/adapter-nestjs";
+import { createDbResource } from "./database-chat/resource.js";
+
+@Module({})
+export class AppModule {
+  static withDatabaseChat(
+    resource: Awaited<ReturnType<typeof createDbResource>>
+  ) {
+    const adapter = createNestJSAdapter(resource.runtime, {
+      close: resource.close,
+      global: true,
+    });
+    return { module: AppModule, imports: [adapter.module] };
+  }
+}
+```
+
+The controller then binds typed graph services, maps its request DTO once and delivers `@Sse()` output. It should not duplicate MCP discovery, model selection, graph construction or interrupt policy. Send `x-thread-id` for a stable conversation or approval thread.
+
+Continue with [interrupts](/concepts/interrupt) before adding a review endpoint, or compare [the Nest MCP chat project](/examples) for a dedicated MCP-only host.

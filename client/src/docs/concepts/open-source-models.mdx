@@ -31,36 +31,31 @@ aliases:
     LoRA training,
     community providers,
   ]
-source: packages/core/src/providers.ts, packages/core/src/types.ts
+source: packages/community/src/providers.ts, packages/core/src/types.ts
 ---
 
 # Open-source model providers
 
-The core package already supports open-source model access through two framework-neutral drivers. `huggingface` calls the Hugging Face router with a model and provider selection. `openai-compatible` covers local or hosted servers such as Ollama, vLLM, TGI, LiteLLM, and compatible gateways.
+The Community package provides two framework-neutral drivers on top of the Core provider contract. `huggingface` calls the Hugging Face router with a model and provider selection. `openai-compatible` covers local or hosted servers such as Ollama, vLLM, TGI, LiteLLM, and compatible gateways.
 
 ## Provider boundary
 
 Both drivers implement `LLMProvider`. Nodes do not import a Hugging Face SDK or a vendor-specific client. They receive a model session through graph context or a model registry tier.
 
 ```ts
-import {
-  HuggingFaceProvider,
-  type LLMProviderConfig,
-} from "@langgraph-toolkit/core";
+import { createHuggingFace } from "@langgraph-toolkit/community";
 
-const config: LLMProviderConfig = {
+const provider = createHuggingFace({
   driver: "huggingface",
   model: "Qwen/Qwen3-8B",
-  apiKey: process.env.HF_TOKEN,
+  tokenEnv: "HF_TOKEN",
   provider: "auto",
   maxTokens: 512,
   temperature: 0,
-};
-
-const provider = new HuggingFaceProvider(config);
+});
 const response = await provider.chat([
   { role: "user", content: "Summarize this row." },
 ]);
 ```
 
-LoRA or fine-tuned deployments use the same boundary. Change the model identifier or compatible endpoint in configuration, then keep the graph, schemas, gates, and tests unchanged. A future `@langgraph-toolkit/community` package can add optional integrations such as fal.ai without adding provider-specific dependencies to `@langgraph-toolkit/core`.
+LoRA or fine-tuned deployments use the same boundary. Change the model identifier or compatible endpoint in configuration, then keep the graph, schemas, gates, and tests unchanged. Community providers can add optional integrations such as fal.ai without adding provider-specific dependencies to `@langgraph-toolkit/core`.

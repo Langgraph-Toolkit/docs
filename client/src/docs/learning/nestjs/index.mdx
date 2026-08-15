@@ -1,0 +1,28 @@
+---
+slug: learning-nestjs-database-chat
+route: /learning/nestjs
+section: learning
+kind: index
+order: 120
+parent: learning-index
+title: NestJS database-chat course
+description: Build a NestJS database-chat module with a typed resource, dynamic adapter module, controller request DTO boundary and SSE endpoint.
+keywords:
+  [NestJS, database chat, module, controller, SSE, adapter, streaming, course]
+aliases: [Nest course, NestJS agent, NestJS chat backend, build NestJS AI app]
+source: examples/projects/nest/src/database-chat/resource.ts, examples/projects/nest/src/app.module.ts, examples/projects/nest/src/app.controller.ts
+---
+
+# NestJS database-chat course
+
+This course integrates one database-chat resource into NestJS without moving graph or MCP composition into a controller. The dynamic adapter module connects the runtime to Nest dependency injection; the controller remains a typed HTTP and SSE boundary.
+
+| Module        | Outcome                                              | Source of truth         |
+| ------------- | ---------------------------------------------------- | ----------------------- |
+| 1. Resource   | Create model, MCP and runtime once                   | `src/database-chat/`    |
+| 2. Module     | Register the runtime with `createNestJSAdapter`      | `src/app.module.ts`     |
+| 3. Controller | Serve run and stream requests through graph services | `src/app.controller.ts` |
+
+Copy `.env.example` to `.env`, install dependencies and run `pnpm start:dev` from `examples/projects/nest`. The default port is `3513`; `x-thread-id` can supply a client-stable thread identifier.
+
+Start with [module 1: compose the resource](/learning/nestjs/01-resource).

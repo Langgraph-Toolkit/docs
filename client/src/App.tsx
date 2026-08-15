@@ -18,17 +18,27 @@ function DynamicDocsRoute() {
   const pathname = location.split("?")[0]?.split("#")[0] ?? "/";
   const page = getDocPage(pathname);
   if (!page) return <NotFound />;
-  if (page.kind === "index") return <DocsIndex section={page.section} title={page.title} description={page.description} slug={page.slug} />;
+  if (page.kind === "index")
+    return (
+      <DocsIndex
+        section={page.section}
+        title={page.title}
+        description={page.description}
+        slug={page.slug}
+      />
+    );
   return <MdxPage slug={page.slug} />;
 }
 
 function Router() {
-  return <Switch>
-    <Route path="/" component={DocsHome} />
-    <Route path="/404" component={NotFound} />
-    <Route path="/*">{() => <DynamicDocsRoute />}</Route>
-    <Route component={NotFound} />
-  </Switch>;
+  return (
+    <Switch>
+      <Route path="/" component={DocsHome} />
+      <Route path="/404" component={NotFound} />
+      <Route path="/*">{() => <DynamicDocsRoute />}</Route>
+      <Route component={NotFound} />
+    </Switch>
+  );
 }
 
 function App() {
@@ -41,7 +51,9 @@ function App() {
         <I18nProvider>
           <TooltipProvider>
             <Toaster />
-            <DocsShell><Router /></DocsShell>
+            <DocsShell>
+              <Router />
+            </DocsShell>
           </TooltipProvider>
         </I18nProvider>
       </ThemeProvider>

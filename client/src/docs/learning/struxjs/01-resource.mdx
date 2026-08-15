@@ -1,0 +1,27 @@
+---
+slug: learning-struxjs-resource
+route: /learning/struxjs/01-resource
+section: learning
+order: 131
+parent: learning-struxjs-database-chat
+title: StruxJS module 1: create a discoverable resource
+description: Place one ready database-chat resource beneath the StruxJS Agents scanner path and preserve host-neutral composition inside it.
+keywords: [StruxJS, agent scanner, resource, database-chat, createDbResource, MCP]
+aliases: [StruxJS resource, Strux agent scanner, Strux database chat]
+source: examples/projects/strux/app/Agents/database-chat/index.ts, examples/projects/strux/app/Agents/database-chat/resource.ts, examples/projects/strux/app/Agents/database-chat/mcp.ts
+---
+
+# StruxJS module 1: create a discoverable resource
+
+StruxJS discovers agents from the `app/Agents` tree. Keep a complete database-chat resource under `app/Agents/database-chat`, then default-export the ready facade expected by the scanner. The inner graph and MCP composition remain transport-neutral.
+
+```ts
+import { createDbResource } from "./resource.js";
+
+const resource = await createDbResource();
+export default resource;
+```
+
+The scanner path is a framework convention, not an excuse to put controller logic in graph nodes. Keep provider and MCP configuration in the resource, and leave application, router and provider registration to `bootstrap.ts`.
+
+Next, scan and mount it in [module 2: bootstrap and stream routes](/learning/struxjs/02-bootstrap-stream).

@@ -5,86 +5,55 @@ section: learning
 order: 240
 parent: database-chat-index
 title: 05. Repair rejected plans without an infinite loop
-description: Rebuild a rejected query from policy state and stop after the configured repair budget.
+description: Use the built-in bounded repair policy and inspect convergence events without writing a local repair node.
 keywords:
   [
-    learning,
     database-chat,
     repair,
     converge,
     retry,
-    termination,
     validation,
     maxRepairAttempts,
-    edge,
+    policy,
+    MCP,
   ]
 aliases:
   [repair loop, bounded retry, convergence, retry termination, policy repair]
-source: examples/database-chat/nodes.ts, examples/database-chat/graph.ts, examples/database-chat/config.ts
+source: packages/community/src/database/agent.ts, packages/core/src/graph-api.ts, examples/projects/express/test/database-chat.test.ts
 ---
 
 # 05. Repair rejected plans without an infinite loop
 
 ## Purpose
 
-The repair node does not retry forever. It removes disallowed columns, increments `repairAttempts`, and returns to validation. The graph convergence rule makes the termination condition explicit.
+The standard database agent owns repair. It rewrites a rejected read-only plan only within `maxRepairAttempts`, returns to validation, and converges to a typed answer or typed failure. The example does not define a local `repair` node or graph edge.
 
-## Source map
-
-- `nodes.ts` implements `repair` and increments `state.repairAttempts`.
-- `graph.ts` sends failed validation to `repair` only while the retry budget remains.
-- `config.ts` defines the default `maxRepairAttempts` value.
-
-## Rebuild the plan from the real state
+## Configure a bounded repair budget
 
 ```ts
-import type {
-  DatabaseChatGlobal,
-  DatabaseChatState,
-  DatabaseQueryPlan,
-} from "../../../../../../examples/database-chat/types.js";
+import { createDatabaseAgent } from "@langgraph-toolkit/community/database";
+import { databaseMcp } from "./mcp.js";
 
-export function repairPlan(
-  state: DatabaseChatState,
-  global: DatabaseChatGlobal
-): DatabaseQueryPlan | undefined {
-  if (
-    state.plan === undefined ||
-    state.repairAttempts >= global.maxRepairAttempts
-  )
-    return undefined;
-
-  const columns = global.allowedColumns.filter(
-    column => !global.sensitiveColumns.includes(column)
-  );
-  return {
-    ...state.plan,
-    sql: `SELECT ${columns.join(", ")} FROM ${state.plan.table} WHERE title LIKE :query LIMIT :limit`,
-    expectedColumns: columns,
-    repairAttempt: state.repairAttempts + 1,
-  };
-}
-```
-
-## Define the conditional route and convergence guard
-
-```ts
-import { conditional, converge } from "@langgraph-toolkit/core";
-import type { DatabaseChatState } from "../../../../../../examples/database-chat/types.js";
-
-const validationRoute = conditional<DatabaseChatState>(
-  "validate",
-  state => {
-    if (state.validation?.allowed === true) return "retrieve";
-    if (state.repairAttempts < 2 && state.status === "failed") return "repair";
-    return "compose";
+const agent = await createDatabaseAgent({
+  mcp: databaseMcp,
+  policy: {
+    maxRepairAttempts: 2,
+    maxQueryCost: 8,
   },
-  ["retrieve", "repair", "compose"],
-  "Validation decision"
+});
+
+const result = await agent.run(
+  { question: "Which records can I inspect?" },
+  { actor: { id: "reader-1", roles: ["reader"] } }
 );
 
-const repairConvergence = converge<DatabaseChatState>("repairAttempts", 3);
-console.log({ validationRoute, repairConvergence });
+console.log({
+  repairAttempt: result.state.plan?.repairAttempt,
+  errors: result.state.queryErrors,
+  stoppedReason: result.stoppedReason,
+});
+
+await agent.close();
 ```
 
-Expected signal: every rejected plan either becomes valid, reaches a typed terminal response, or stops at the configured repair limit. Continue to [06. Retrieve and ground the answer](/learning/database-chat/06-retrieve-ground).
+The repair budget is not a license to retry indefinitely. A failed policy decision becomes a terminal typed state when the budget is exhausted. The package-owned state descriptor keeps retry state and initial values together, so the example does not repeat `stateDefaults`. Continue to [06. Retrieve and ground the answer](/learning/database-chat/06-retrieve-ground).

@@ -4,43 +4,55 @@ route: /guides/define-graph
 section: api
 order: 100
 parent: guides-index
-title: defineGraph
-description: Declare typed state, input, output, schemas, nodes, edges, variables, and global configuration in one graph contract.
-keywords: [defineGraph, graph, state, input, output, variables, global, schema]
+title: Control topology with createGraph
+description: Use the advanced fluent graph builder for explicit topology while retaining the same compiled invoke and resume lifecycle as createWorkflow.
+keywords:
+  [createGraph, graph, state, nodes, edges, routes, topology, low-level, legacy]
 ---
 
-# defineGraph
+# Control topology with createGraph
 
 ## Goal
 
-Create one portable graph contract that a Core runner and every backend adapter can consume.
+Use `createWorkflow` for the default application facade. Use `createGraph` when the topology itself is a first-class concern: explicit edge labels, routes, joins, fan-out, reductions, loop bounds, or reusable subgraphs. Both builders provide the same fluent controls and compile to the same runnable contract.
 
 ```ts
-import { defineGraph, edge, node } from "@langgraph-toolkit/core";
+import { createGraph, createState } from "@langgraph-toolkit/core";
 
-interface State {
-  greeting: string;
-}
-interface Input {
-  name: string;
-}
-
-const graph = defineGraph<State, Input, State>({
-  name: "greeting",
-  state: { greeting: "" },
-  schemas: {},
-  nodes: {
-    greet: node(async ({ input }) => ({ greeting: `Hello, ${input.name}.` }), {
-      label: "Create greeting",
-    }),
-  },
-  edges: [edge("greet", "END", "Complete")],
-  variables: { requestCount: 0 },
-  global: { environment: "development" },
+const state = createState({
+  name: "",
+  greeting: "",
 });
 
-const output = await graph.run({ name: "Ada" });
-console.log(output.greeting);
+const graph = createGraph({
+  name: "greeting",
+  state,
+})
+  .node("greet", async current => ({
+    greeting: `Hello, ${current.name}.`,
+  }))
+  .start("greet")
+  .compile();
+
+const result = await graph.invoke({ name: "Ada" });
+console.log(result.state.greeting);
 ```
 
-The code defines every symbol it uses. The next lesson adds a node without changing the host framework.
+## Add explicit topology
+
+Add `.edge(from, to, label?)` for a named transition and `.route(...)` for a bounded conditional branch. Use `.parallel()`, `.map()`, `.reduce()`, and `.join()` when concurrent work must converge. Each control is available on `createWorkflow` too, so choosing `createGraph` does not create a second execution model.
+
+```ts
+const review = createGraph({ name: "review", state })
+  .node("draft", async current => ({ greeting: `Draft: ${current.name}` }))
+  .node("publish", async current => ({ greeting: current.greeting }))
+  .start("draft")
+  .edge("draft", "publish", "draft accepted")
+  .compile();
+```
+
+Keep run-specific identity at invocation time and place reusable resilience in the graph: `.checkpoint()` for durable continuation, `.retry()` and `.fallback()` for recovery, `.guard()` and `.approval()` for policy, and `.interrupt()` for human-in-the-loop pauses. Do not require an application to pass actor, checkpoint, policy, or variables for every invocation when the graph or relevant adapter already owns that boundary.
+
+## When exact primitives are required
+
+For an existing definition-style graph or an advanced integration, import `defineGraph`, `defineState`, `node`, `edge`, `conditional`, and `buildGraph` from `@langgraph-toolkit/core/low-level`. The compatibility alias `@langgraph-toolkit/core/legacy` exists for incremental migration. Neither subpath is re-exported from the Core root.

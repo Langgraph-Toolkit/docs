@@ -4,61 +4,44 @@ route: /guides/parallel
 section: api
 order: 130
 parent: guides-index
-title: parallel and converge
-description: Fan out independent work, reduce results, and terminate retries with an explicit convergence boundary.
-keywords: [parallel, fan-out, converge, reducer, dependency graph]
+title: Parallel, map, reduce and join
+description: Declare observable parallel capabilities, map collection work, reduce state and add explicit branch barriers.
+keywords: [parallel, map, reduce, join, fan-out, reducer, dependency graph]
 ---
 
-# parallel and converge
+# Parallel, map, reduce and join
 
 ## Goal
 
-Use parallel execution only when branches do not depend on one another.
+Use fan-out only when the work is independent. Keep the graph topology explicit with `.map(...)` and `.join(...)`; declare a reducer whenever concurrent branches write one shared state field.
 
 ```ts
-import {
-  converge,
-  defineGraph,
-  edge,
-  node,
-  reducedValue,
-} from "@langgraph-toolkit/core";
+import { createState, createWorkflow } from "@langgraph-toolkit/core";
 
-interface State {
-  values: number[];
-  attempts: number;
-}
-interface Input {
-  values: number[];
-}
-const graph = defineGraph<State, Input, State>({
-  name: "parallel-reduce",
-  state: {
-    values: reducedValue<number[]>([], (previous, next) => [
-      ...previous,
-      ...next,
-    ]),
-    attempts: 0,
-  },
-  schemas: {},
-  nodes: {
-    split: node(async ({ input }) => ({ values: input.values }), {
-      label: "Split values",
-    }),
-    reduce: node(
-      async ({ state }) => ({
-        values: [state.values.reduce((sum, value) => sum + value, 0)],
-      }),
-      { label: "Reduce values" }
-    ),
-  },
-  edges: [
-    edge("split", "reduce", "Branches ready"),
-    edge("reduce", "END", "Converged"),
-  ],
-  converge: converge<State>("attempts", 3),
+const state = createState({
+  values: [1, 2, 3],
+  total: 0,
 });
-const output = await graph.run({ values: [1, 2, 3] });
+
+const workflow = createWorkflow("parallel-reduce", { state })
+  .node("split", async current => ({ values: current.values }))
+  .node("square", async current => ({
+    values: current.values.map(value => value * value),
+  }))
+  .node("aggregate", async current => ({
+    total: current.values.reduce((sum, value) => sum + value, 0),
+  }))
+  .start("split")
+  .map("values", "square")
+  .join(["square"], "aggregate")
+  .reduce("values", current => ({ values: [...current.values] }))
+  .parallel({
+    audit: async () => ({}),
+  })
+  .compile();
+
+const result = await workflow.invoke({ values: [1, 2, 3] });
+console.log(result.state.total);
 ```
 
-Declare reducers for concurrent writes. A dependency graph is needed before adding a dispatcher that can run branches concurrently.
+`.map(field, node)` marks the preceding node as a collection fan-out and connects it to the mapped node. `.join(...)` creates a named barrier before a target. `.reduce(field, reducer)` records the deterministic merge policy for a state field. `.parallel(...)` declares independently observable capability work; it does not replace the explicit node and edge topology that makes a workflow inspectable.

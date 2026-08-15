@@ -14,38 +14,78 @@ keywords:
 
 ## Goal
 
-Treat persistence as an adapter boundary. The graph emits an interrupt; the selected checkpointer stores the run; the host resumes with a typed answer.
+Treat persistence as an adapter boundary. The graph pauses before a named node; the selected checkpointer stores the run; the host resumes with a typed answer. The checkpoint is configured once on the graph, not repeated on every request.
 
 ```ts
-import { defineGraph, interrupt, node } from "@langgraph-toolkit/core";
+import { createState, createWorkflow } from "@langgraph-toolkit/core";
+import { createPersistence } from "@langgraph-toolkit/adapter-checkpointers";
 
-interface State {
-  approved: boolean;
-}
-interface Input {
-  request: string;
-}
-interface Approval {
-  kind: "approval";
-  request: string;
-}
-const graph = defineGraph<State, Input, State, { interrupt: Approval }>({
-  name: "checkpointed-approval",
-  state: { approved: false },
-  schemas: { interrupt: { parse: value => value as Approval } },
-  nodes: {
-    review: node(
-      async ({ input }) =>
-        interrupt<Approval>({ kind: "approval", request: input.request }),
-      { label: "Await approval", risk: "write" }
-    ),
-  },
-  edges: [{ from: "review", to: "END", label: "Resume complete" }],
-});
-const run = await graph.run(
+const state = createState({ request: "", approved: false });
+const persistence = createPersistence();
+
+const workflow = createWorkflow("checkpointed-approval", { state })
+  .node("review", async () => ({ approved: true }))
+  .node("complete", current => ({ approved: current.approved }))
+  .start("review")
+  .edge("review", "complete", "reviewed")
+  .approval({
+    before: "review",
+    text: "Approve publishing this report?",
+    allowReject: true,
+  })
+  .checkpoint(persistence)
+  .compile();
+
+const threadId = "thread-01";
+const paused = await workflow.invoke(
   { request: "publish report" },
-  { threadId: "thread-01" }
+  { threadId }
 );
+
+if (paused.stoppedReason === "interrupt") {
+  const resumed = await workflow.resume(threadId, {
+    approved: true,
+    note: "Reviewed",
+  });
+
+  console.log(resumed.state.approved);
+}
 ```
 
-SQLite, MySQL, MongoDB, and Redis belong in `@langgraph-toolkit/adapter-checkpointers`, not inside the graph definition.
+`createPersistence()` provides the process-local development default. Use `useRedis()` or the SQL and Mongo checkpointers from `@langgraph-toolkit/adapter-checkpointers` when the workflow must survive process restarts. The workflow declares persistence once with `.checkpoint(persistence)`; hosts pass only the normal `threadId` at invoke or stream time.
+
+## Select a durable adapter
+
+The persistence package imports no database vendor SDK. Inject a narrow driver interface so the package stays portable across application stacks.
+
+| Storage                     | Public API                                  | Required injected contract             |
+| --------------------------- | ------------------------------------------- | -------------------------------------- |
+| SQLite, PostgreSQL, MySQL   | `SqlCheckpointer` and `createPersistence`   | `SqlDriver.exec(sql, params)`          |
+| Redis                       | `RedisCheckpointer` or `useRedis`           | `get`, `set`, `del`, `lpush`, `lrange` |
+| MongoDB                     | `MongoCheckpointer` and `createPersistence` | `findOne`, `updateOne`, `find`         |
+| Local development and tests | `autoCheckpoint` or `createPersistence()`   | No driver required                     |
+
+## SQL example with a synchronous SQLite driver
+
+```ts
+import Database from "better-sqlite3";
+import {
+  SqlCheckpointer,
+  createPersistence,
+  syncSqlDriver,
+} from "@langgraph-toolkit/adapter-checkpointers";
+
+const database = new Database("workflow.db");
+const persistence = createPersistence({
+  checkpointer: new SqlCheckpointer(syncSqlDriver(database), "sqlite"),
+});
+
+const workflow = createWorkflow("durable-review", { state })
+  .node("review", async () => ({ approved: true }))
+  .start("review")
+  .approval({ before: "review", text: "Approve this request?" })
+  .checkpoint(persistence)
+  .compile();
+```
+
+For PostgreSQL or MySQL, adapt the installed client's parameterized query method to `SqlDriver.exec`. For Redis, pass a five-command adapter to `useRedis({ driver, prefix, ttlSeconds })`. For MongoDB, construct `new MongoCheckpointer({ findOne, updateOne, find })` and pass it to `createPersistence({ checkpointer })`. The graph source and its `invoke` and `resume` lifecycle remain unchanged across all adapters.

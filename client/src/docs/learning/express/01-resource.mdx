@@ -1,0 +1,34 @@
+---
+slug: learning-express-resource
+route: /learning/express/01-resource
+section: learning
+order: 101
+parent: learning-express-database-chat
+title: Express module 1: compose one resource
+description: Understand the database-chat resource boundary before mounting any Express route.
+keywords: [Express resource, createDbResource, database-chat, MCP, graph runtime]
+aliases: [Express database chat resource, Express agent resource]
+source: examples/projects/express/src/database-chat/index.ts, examples/projects/express/src/database-chat/resource.ts, examples/projects/express/src/database-chat/mcp.ts
+---
+
+# Express module 1: compose one resource
+
+The `src/database-chat` directory is an application resource, not an Express controller. Its entrypoint creates the MCP connector, provider-backed agent and runtime-facing facade once. It is therefore testable without starting an HTTP server and reusable from a worker or another host.
+
+| File          | Responsibility                                         |
+| ------------- | ------------------------------------------------------ |
+| `mcp.ts`      | Declares the remote or fixture MCP boundary.           |
+| `fixtures.ts` | Supplies deterministic local data used by the example. |
+| `resource.ts` | Composes model, MCP agent and runtime resource.        |
+| `index.ts`    | Exports the public resource factory.                   |
+
+```ts
+import { createDbResource } from "./database-chat/resource.js";
+
+const resource = await createDbResource();
+// resource.runtime is host-neutral and is mounted by the adapter in module 2.
+```
+
+Do not expose a provider key, MCP connection string or database credential as a request body field. Read each setting from `.env`, compose the resource at bootstrap and pass only typed user input to its runtime.
+
+Next, mount the same resource in [module 2: Express JSON and SSE](/learning/express/02-http-stream).

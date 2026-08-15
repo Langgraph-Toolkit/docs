@@ -5,16 +5,16 @@ section: concepts
 order: 30
 parent: concepts-index
 title: Understand the runtime before composing a workflow
-description: Learn the contracts behind nodes, edges, variables, interrupts, gates, checkpoints, and model tiers through one complete graph definition.
+description: Learn the contracts behind state, nodes, transitions, gates, interrupts, streams, and checkpoint resume through the canonical workflow surface.
 keywords:
   [
+    workflow runtime,
     nodes,
     edges,
     conditional,
     parallel,
     variables,
     parameters,
-    global,
     interrupt,
     ask-answer,
     gate,
@@ -22,102 +22,52 @@ keywords:
     multi-agent,
   ]
 aliases: [architecture, runtime model, how graphs work]
-source: packages/core/src/defineGraph.ts, packages/core/src/types.ts, packages/core/src/executor.ts
+source: packages/core/src/graph-api.ts, packages/core/src/types.ts, packages/core/src/executor.ts
 ---
 
 # Understand the runtime before composing a workflow
 
-Read the runtime in this order: state contracts, node functions, edges, conditional routing, gates, interrupts, variables, and checkpoint resume. The code below uses the public exports from `@langgraph-toolkit/core` and produces a compiled graph with an executable runner.
+Read the runtime in this order: state, node functions, transitions, stream events, policy boundaries, interrupts, and persistence. The source below uses only the canonical Core root and compiles to one runnable workflow.
 
-## Define, compile, and attach an executor
+## Define, compile, and invoke
 
 ```ts
-import {
-  attachExecutor,
-  compile,
-  conditional,
-  defineGraph,
-  edge,
-  gate,
-  node,
-  safety,
-} from "@langgraph-toolkit/core";
-import type { GraphContracts, InterruptRequest } from "@langgraph-toolkit/core";
+import { createState, createWorkflow } from "@langgraph-toolkit/core";
 
-interface Approval {
-  readonly approved: boolean;
-  readonly note: string | null;
-}
-
-interface State {
-  readonly question: string;
-  readonly answer: string;
-  readonly approved: boolean;
-}
-
-interface Input {
-  readonly question: string;
-}
-
-interface Contracts extends GraphContracts {
-  readonly input: Input;
-  readonly output: State;
-  readonly interrupt: Approval;
-  readonly answer: Approval;
-  readonly thinking: { readonly summary: string };
-  readonly toolCall: { readonly name: string };
-  readonly intent: "answer" | "clarify";
-}
-
-const approvalRequest: InterruptRequest<Approval> = {
-  kind: "approval",
-  prompt: "Approve the prepared answer?",
-  payload: { approved: false, note: null },
-};
-
-const definition = defineGraph<State, Input, State, Contracts>({
-  name: "approval-example",
-  state: { question: "", answer: "", approved: false },
-  entry: "prepare",
-  nodes: {
-    prepare: node(
-      (state, ctx) => {
-        ctx.think({ summary: "Answer prepared for review" }, "prepare-answer");
-        return { answer: `Review: ${state.question}` };
-      },
-      { label: "Prepare answer", stepLabel: "prepare" }
-    ),
-    review: node(state => ({ approved: state.approved }), {
-      label: "Human review",
-      stepLabel: "approval",
-      gate: gate("approval-gate", state =>
-        state.approved
-          ? { kind: "allow" }
-          : { kind: "interrupt", request: approvalRequest }
-      ),
-    }),
-    finish: node(state => state, { label: "Finish", stepLabel: "finish" }),
-  },
-  edges: [
-    edge("prepare", "review", "answer prepared"),
-    conditional(
-      "review",
-      state => (state.approved ? "finish" : "review"),
-      ["finish", "review"],
-      "approval decision"
-    ),
-    edge("finish", "END", "complete"),
-  ],
-  safety: safety(10, 5_000),
+const state = createState({
+  question: "",
+  answer: "",
+  approved: false,
 });
 
-const graph = attachExecutor(compile(definition));
-const first = await graph.run(
+const workflow = createWorkflow("approval-example", { state })
+  .node("prepare", (current, ctx) => {
+    ctx.think({ summary: "Answer prepared for review" }, "prepare-answer");
+    return { answer: `Review: ${current.question}` };
+  })
+  .node("finish", current => ({
+    answer: current.approved ? current.answer : "Approval is required.",
+  }))
+  .start("prepare")
+  .edge("prepare", "finish", "answer prepared")
+  .compile();
+
+const result = await workflow.invoke(
   { question: "What is the refund policy?" },
   { threadId: "approval-1" }
 );
 ```
 
-The gate returns `allow`, `deny`, or a typed `interrupt`. The conditional edge has an explicit target allow-list, so a route cannot jump to an undeclared node. The `stepLabel` values become part of the stream metadata that a UI can render as a readable trace.
+Each node receives the typed state plus a `NodeContext`. Nodes return a partial state update. The runtime merges updates using the state descriptor, applies any configured reducers and derived values, validates the resulting state when validation is enabled, and emits a typed `StepEvent` stream. The framework also injects runtime fields such as `threadId`, `runId`, `sessionId`, `messages`, `previousSteps`, `interrupt`, `memory`, and `context` without requiring a second defaults object.
+
+## Make transitions observable and bounded
+
+Use `.edge(from, to, label?)` for a fixed transition. The label is emitted with stream metadata, so a user interface can display readable progress instead of raw node names. Use `.conditional(from, createRoute(...))` or fluent `.route(...)` for a bounded branch, `.parallel()` for independent branches, and `.join()` to establish a convergence barrier. The graph rejects invalid topology during `.compile()` rather than routing to an undeclared node at runtime.
+
+## Add human and policy boundaries
+
+`createNode` accepts a typed `gate`, tools, intent classification, risk, tier, and `stepLabel`. The workflow builder adds cross-cutting controls: `.guard()` for a guardrail capability, `.approval()` for review, and `.interrupt({ before: ["node"] })` or `.interrupt({ after: ["node"] })` for an explicit pause. An interrupted compiled workflow can continue through `resume(threadId, response)` after the application has collected a typed human response.
+
+Keep deployment-specific dependencies outside a node. Attach `.checkpoint()` with an adapter-owned checkpointer when continuation must survive a process restart. Attach `.rag()`, `.supervisor()`, `.remember()`, `.evaluate()`, `.retry()`, `.fallback()`, or `.transaction()` only when the use case needs that concern. This preserves one workflow source across a worker, command line process, and the supported backend adapters.
 
 Continue with [Interrupt and resume](/concepts/interrupt), [Nodes and labeled steps](/concepts/nodes), and [Variables, globals, and parameters](/concepts/variables).

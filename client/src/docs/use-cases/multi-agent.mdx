@@ -5,7 +5,7 @@ section: use-cases
 order: 72
 parent: use-cases-index
 title: Multi-agent orchestration
-description: Compose specialized typed graphs for planning, retrieval, verification, and approval without coupling the core to a chat-only runtime.
+description: Compose specialized typed graphs for planning, retrieval, verification and approval without coupling Core to a chat-only runtime.
 keywords:
   [
     multi-agent,
@@ -17,37 +17,38 @@ keywords:
     graph registry,
   ]
 aliases: [multi agent, agent teams, agent workflow, supervisor graph]
-source: packages/core/src/registry.ts, examples/database-chat/index.ts, packages/core/src/types.ts
+source: packages/core/src/agent-api.ts, packages/core/src/runtime-barrel.ts
 ---
 
 # Multi-agent orchestration
 
-Multi-agent does not require one giant graph with hidden prompts. Treat each specialist as a typed graph or bounded node group, then register the graphs under stable names. A supervisor can route work by intent, while each specialist keeps its own state schema, permissions, model tier, and safety limits.
+Multi-agent does not require one giant graph with hidden prompts. Treat each specialist as a typed graph or bounded node group, then use a small supervisor to create explicit task assignments. Each specialist retains its state schema, permissions, model tier, and failure policy.
 
-## Register a specialist graph
+## Register a compiled specialist only when the host needs a registry
 
-The database-chat resource is one specialist. The source test uses `GraphRegistry.add` before exercising the graph through its public runtime surface.
+Most applications compose agents directly. A host that dynamically selects named compiled workflows may use `GraphRegistry` from the explicit `@langgraph-toolkit/core/runtime` subpath. It is deliberately not part of the canonical Core root.
 
 ```ts
-import { GraphRegistry } from "@langgraph-toolkit/core";
-import { databaseChatGraph } from "./index.js";
+import { createState, createWorkflow } from "@langgraph-toolkit/core";
+import { GraphRegistry } from "@langgraph-toolkit/core/runtime";
+
+const state = createState({ task: "", result: "" });
+
+const research = createWorkflow("research", { state })
+  .node("research", async current => ({
+    result: `Research: ${current.task}`,
+  }))
+  .start("research")
+  .compile();
 
 const registry = new GraphRegistry();
-registry.add(databaseChatGraph);
+registry.add(research);
 
-const databaseAgent = registry.get("database-chat");
-if (!databaseAgent) throw new Error("database-chat graph was not registered");
+const result = await registry.run("research", {
+  task: "Summarize evidence",
+});
 
-const result = await databaseAgent.run(
-  { question: "What is the order status?" },
-  {
-    actor: { id: "reader-1", roles: ["reader"] },
-  }
-);
+console.log(result.state.result);
 ```
 
-The supervisor should delegate by a typed intent, not by string matching on a model response. Each delegated graph returns a typed output or a typed interrupt. Shared actor, variables, globals, token budget, and checkpoint options are passed through the runtime boundary.
-
-## When to use it
-
-Use multiple agents when responsibilities have different permissions, model tiers, data sources, or failure policies. Keep one graph when the steps share one state contract and one safety envelope. The goal is traceable ownership, not a larger number of agents.
+For task planning across agents, use `createSupervisor({ plan })` from the Core root with a typed list of `createAgent(...)` resources. Use `createAgentBus()` only where independent agents genuinely need asynchronous topic messages. The registry is a host-level operational concern, whereas workflow topology and business behavior remain in each specialist.

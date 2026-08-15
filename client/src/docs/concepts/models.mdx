@@ -31,29 +31,26 @@ aliases:
     vLLM,
     TGI,
   ]
-source: packages/core/src/providers.ts, packages/core/src/types.ts
+source: packages/community/src/providers.ts, packages/core/src/types.ts
 ---
 
 # Model registry and multiple models
 
-Nodes bind to a tier alias such as `cheap` or `strong`. The host maps that alias to a provider configuration. This keeps graph code independent from a vendor and lets a deployment switch between Hugging Face Inference Providers, an OpenAI-compatible endpoint, Ollama, vLLM, TGI, or a fine-tuned model.
+Nodes bind to a stable tier alias such as `cheap` or `strong`. The host chooses which alias is allowed for an actor and maps it to a provider configuration. This keeps graph topology independent from hosted providers, open-source endpoints, local inference, and fine-tuned deployments.
 
 ## Configure two model tiers
 
-`ToolkitModelRegistry` and `defaultProviderFactory` are public exports from `@langgraph-toolkit/core`. The `huggingface` driver uses the Hugging Face router, while `openai-compatible` covers any compatible endpoint.
+`createModelRegistry` is the public Community factory. The Hugging Face driver targets the Hugging Face router, while `openai-compatible` covers compatible endpoints such as Ollama, vLLM, TGI, LiteLLM, or a self-hosted service.
 
 ```ts
-import {
-  ToolkitModelRegistry,
-  defaultProviderFactory,
-} from "@langgraph-toolkit/core";
+import { createModelRegistry } from "@langgraph-toolkit/community";
 
-const models = new ToolkitModelRegistry({
+const models = createModelRegistry({
   tiers: {
     cheap: {
       driver: "huggingface",
       model: "Qwen/Qwen3-8B",
-      apiKey: process.env.HF_TOKEN,
+      tokenEnv: "HF_TOKEN",
       provider: "auto",
       maxTokens: 512,
       temperature: 0,
@@ -61,44 +58,36 @@ const models = new ToolkitModelRegistry({
     strong: {
       driver: "openai-compatible",
       model: "local-strong-model",
-      baseURL: process.env.LOCAL_LLM_BASE_URL,
-      apiKey: process.env.LOCAL_LLM_API_KEY,
+      baseUrlEnv: "LOCAL_LLM_BASE_URL",
+      tokenEnv: "LOCAL_LLM_API_KEY",
       maxTokens: 1024,
       temperature: 0,
     },
   },
 });
 
-const cheapProvider = models.tier("cheap");
-const answer = await cheapProvider.chat([
+const provider = models.tier("cheap");
+const answer = await provider.chat([
   { role: "user", content: "Summarize the result." },
 ]);
-models.recordUsage(
-  "cheap",
-  answer.usage
-    ? { input: answer.usage.inputTokens, output: answer.usage.outputTokens }
-    : { input: 0, output: 0 }
-);
+
+console.log(answer.content);
 ```
 
-The API key is read at process configuration time and should come from an environment or secret manager. It must not be embedded in a graph definition or committed to an MDX example.
+The registry owns tier lookup and usage metering. It is intentionally not part of the Core root surface.
 
-## Free and pro selection
+## Select a tier from an application policy
 
-Use `planTierResolver` to map a claim such as `free` or `pro` to a tier alias. The graph still asks for a stable binding. The resolver decides which provider is allowed for the actor and the current graph.
+The plan or permission policy belongs to the application. Keep the policy small, typed, and adjacent to authentication, then pass the resulting stable tier name to your node or model binding.
 
 ```ts
-import { planTierResolver, type Actor } from "@langgraph-toolkit/core";
+type Plan = "free" | "pro";
 
-const resolveTier = planTierResolver({
-  free: { strong: "cheap" },
-  pro: { strong: "strong" },
-});
+const tierForPlan = (plan: Plan): "cheap" | "strong" =>
+  plan === "pro" ? "strong" : "cheap";
 
-const actor: Actor = { id: "user-1", claims: { plan: "free" } };
-const selectedTier = resolveTier(actor, { tier: "strong" }, "database-chat");
-if (selectedTier !== "cheap")
-  throw new Error("free plan must use the cheap tier");
+const selectedTier = tierForPlan("free");
+const selectedProvider = models.tier(selectedTier);
 ```
 
 For LoRA or fine-tuned deployments, keep the graph unchanged and reconfigure the tier with the new model identifier or endpoint. The provider contract remains `LLMProvider`, so application code does not need a framework-specific adapter.

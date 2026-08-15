@@ -1,0 +1,27 @@
+---
+slug: learning-fastify-resource
+route: /learning/fastify/01-resource
+section: learning
+order: 111
+parent: learning-fastify-database-chat
+title: Fastify module 1: compose one resource
+description: Keep model, MCP and graph composition in a host-neutral database-chat resource before registering Fastify routes.
+keywords: [Fastify resource, database-chat, createDbResource, MCP, graph runtime]
+aliases: [Fastify database chat resource, Fastify agent resource]
+source: examples/projects/fastify/src/database-chat/index.ts, examples/projects/fastify/src/database-chat/resource.ts, examples/projects/fastify/src/database-chat/mcp.ts
+---
+
+# Fastify module 1: compose one resource
+
+Fastify does not own database-chat policy. The `src/database-chat` resource creates its reusable runtime before the web server starts. The folder layout mirrors Express deliberately, so domain composition does not change when the transport does.
+
+```ts
+import { createDbResource } from "./database-chat/resource.js";
+
+const resource = await createDbResource();
+// Give resource.runtime to createFastifyAdapter in the next module.
+```
+
+Use the resource folder to keep MCP declaration, fixture source and application composition visible. Keep Fastify schemas, hooks and route lifecycle in `server.ts` or dedicated host modules, not in graph nodes.
+
+Next, register the runtime in [module 2: Fastify plugin and stream](/learning/fastify/02-http-stream).

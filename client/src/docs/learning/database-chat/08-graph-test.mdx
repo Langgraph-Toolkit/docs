@@ -4,14 +4,13 @@ route: /learning/database-chat/08-graph-test
 section: learning
 order: 270
 parent: database-chat-index
-title: 08. Compose the graph and verify the trace
-description: Wire the actual database-chat graph, checkpoint an approval interrupt, resume it, and verify thinking, tool, and edge events.
+title: 08. Verify the MCP trace and host contract
+description: Run the package-owned database agent from a host-neutral resource and verify MCP, intent, thinking, tool, edge, approval, and completion events.
 keywords:
   [
     learning,
     database-chat,
     graph,
-    defineGraph,
     nodes,
     edge,
     variables,
@@ -25,75 +24,51 @@ keywords:
   ]
 aliases:
   [compose graph, graph test, E2E testing, stream events, contributor test]
-source: examples/database-chat/index.ts, examples/database-chat/graph.ts, examples/database-chat/test.ts
+source: packages/core/src/types.ts, packages/community/src/database/agent.ts, examples/projects/express/src/database-chat/index.ts, examples/projects/express/test/database-chat.test.ts
 ---
 
-# 08. Compose the graph and verify the trace
+# 08. Verify the MCP trace and host contract
 
 ## Purpose
 
-This final module uses the actual `examples/database-chat` resource. It does not invent a second graph for the course. The graph factory receives the MCP boundary and deployment config, while `graph.ts` defines the state, nodes, edges, variables, global policy, gate, and convergence rule.
+This final module uses the actual Express `examples/projects/express/src/database-chat` resource as its reference. It does not invent a second graph for the course. The MCP package owns state, nodes, edges, policy, gate, and convergence. Each host project contributes only its fixtures, MCP declaration, resource facade, bootstrap, and contributor assertions.
 
 ## Source map
 
-- `index.ts` exports `databaseChatGraph` from the real graph factory.
-- `graph.ts` wires `intake`, `discover`, `plan`, `validate`, `repair`, `retrieve`, `compose`, `approval`, and `respond`.
+- `index.ts` exports the minimal database-chat resource and definition bridge.
+- `resource.ts` delegates to `createDatabaseAgent` from the explicit Community/database subpath.
 - `test.ts` verifies checkpoint resume and stream instrumentation.
 
 ## Compose the resource and run the contributor test
 
 ```ts
-import {
-  GraphRegistry,
-  MemoryCheckpointer,
-  e2eActor,
-  expectDone,
-  expectInterrupted,
-  type StepEvent,
-} from "@langgraph-toolkit/core";
-import { databaseChatGraph } from "./index.js";
+import { createDatabaseChatResource } from "./resource.js";
 
-const registry = new GraphRegistry();
-registry.add(databaseChatGraph);
+const resource = await createDatabaseChatResource();
+const events = [];
 
-const actor = e2eActor("database-user", ["reader"]);
-const checkpoint = new MemoryCheckpointer();
-const threadId = "database-chat-example";
-
-const first = await databaseChatGraph.run(
-  { question: "What is the refund policy?" },
-  { actor, threadId, checkpoint }
-);
-expectInterrupted(first);
-
-const resumed = await databaseChatGraph.run(
-  { question: "What is the refund policy?" },
-  { actor, threadId, checkpoint, humanResponse: { approved: true, note: null } }
-);
-expectDone(resumed);
-
-const events: StepEvent[] = [];
-for await (const event of databaseChatGraph.stream(
+for await (const event of resource.stream(
   { question: "What is the order status?" },
-  { actor }
+  { actor: { id: "reader-1", roles: ["reader"] } }
 )) {
   events.push(event);
 }
 
-if (
-  !events.some(event => event.type === "thinking") ||
-  !events.some(event => event.type === "tool_start") ||
-  !events.some(event => event.type === "edge")
-) {
-  throw new Error("database-chat stream instrumentation is incomplete");
+const eventTypes = new Set(events.map(event => event.type));
+for (const required of [
+  "thinking",
+  "intent",
+  "tool_start",
+  "tool_end",
+  "edge",
+]) {
+  if (!eventTypes.has(required)) throw new Error(`Missing event: ${required}`);
 }
 
-console.log("database-chat example PASS", {
-  response: resumed.state.answer?.text,
-  events: events.length,
-});
+console.log("database-chat example PASS", { events: events.length });
+await resource.close();
 ```
 
 ## Completion contract
 
-The expected trace is `intent`, `schema discovery`, `planning`, `validation`, `retrieval`, `composition`, `approval`, and `response`. The test is complete only when the trace, interrupt behavior, resume behavior, and source graph agree. Contributors can replace the memory gateway with a MySQL, SQLite, MongoDB, Redis, or service-backed adapter without changing graph contracts.
+The expected trace includes intent, schema discovery, planning, validation, retrieval, composition, approval, and response. The test is complete only when MCP tool events, interrupt behavior, resume behavior, and the host-neutral resource agree. Contributors can replace the memory gateway with a MySQL, SQLite, MongoDB, Redis, or service-backed MCP adapter without changing graph contracts.

@@ -1,0 +1,65 @@
+---
+slug: use-case-approval-workflows
+route: /use-cases/approval-workflows
+section: use-cases
+order: 73
+parent: use-cases-index
+title: Approval and human-in-the-loop workflows
+description: Pause a typed workflow before a protected operation, preserve its checkpoint, then resume from a host-provided human decision.
+keywords:
+  [
+    approval,
+    human in the loop,
+    interrupt,
+    resume,
+    review gate,
+    escalation,
+    checkpoint,
+  ]
+aliases: [human approval, HITL, approve workflow, review gate, pause and resume]
+source: packages/core/src/graph-api.ts, packages/core/src/types.ts, packages/adapter-checkpointers/src/index.ts
+---
+
+# Approval and human-in-the-loop workflows
+
+Use approval when a workflow can prepare a decision but must not perform a protected step until a person, policy service or external authority responds. Typical protected actions include sending a high-cost request, changing access, publishing content, executing a mutation or escalating a sensitive case.
+
+## Declare the pause where the risk begins
+
+Approval belongs at the workflow boundary, not as controller-specific branching. The graph records which node is protected and when a pause is necessary. The host renders the interrupt, captures a typed decision and asks the compiled graph to resume.
+
+```ts
+import { createState, createWorkflow } from "@langgraph-toolkit/core";
+
+const changeRequest = createWorkflow("change-request", {
+  state: createState({ summary: "", highRisk: false, applied: false }),
+})
+  .node("prepare", async state => ({
+    summary: state.summary.trim(),
+  }))
+  .node("apply", async () => ({ applied: true }))
+  .edge("prepare", "apply", "ready-for-change")
+  .start("prepare")
+  .approval({
+    before: "apply",
+    when: state => state.highRisk,
+    text: "Approve this protected change before it is applied.",
+    allowReject: true,
+    allowEdit: true,
+  })
+  .checkpoint()
+  .build();
+```
+
+## Keep the HTTP host thin
+
+The first `invoke` returns an interrupt for a high-risk request. Persist the `threadId`, display the interrupt text and payload, then call `resume(threadId, decision)` after the human response arrives. The response type is part of the workflow contract, so the host should translate its request DTO once instead of re-implementing policy in every controller.
+
+| Stage   | Graph owns                              | Host owns                                    |
+| ------- | --------------------------------------- | -------------------------------------------- |
+| Prepare | State, labels and policy predicate      | Request validation                           |
+| Pause   | Interrupt event and checkpoint boundary | Delivering review UI or API response         |
+| Decide  | Typed resume contract                   | Authentication and authorization of reviewer |
+| Apply   | Protected node after approval           | Audit transport and user notification        |
+
+Read [interrupts](/concepts/interrupt) for the complete lifecycle and [checkpointing](/guides/checkpoint) to choose durable persistence.

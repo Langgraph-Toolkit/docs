@@ -4,8 +4,8 @@ route: /guides/create-mcp-gateway
 section: api
 order: 140
 parent: guides-index
-title: createMcpGateway
-description: Connect to Streamable HTTP MCP with async credentials resolved from environment, a secret store, or caller code.
+title: Advanced MCP gateway lifecycle
+description: Use the advanced MCP gateway lifecycle when the canonical facade is not enough for a custom integration.
 keywords:
   [
     MCP,
@@ -17,9 +17,11 @@ keywords:
   ]
 ---
 
-# createMcpGateway
+# Advanced MCP gateway lifecycle
 
 ## Goal
+
+Most applications should start with `createMCP()` and `useStreamableHttp()` from `@langgraph-toolkit/mcp`. This page documents the explicit low-level gateway path for integrations that need to construct one gateway directly. It is intentionally under `/advanced` and is not the default composition API.
 
 Keep credentials at connection time and keep graph code dependent on `McpGateway`, not an SDK client.
 
@@ -28,7 +30,7 @@ import {
   createMcpGateway,
   fromMcpEnv,
   type McpGateway,
-} from "@langgraph-toolkit/mcp";
+} from "@langgraph-toolkit/mcp/advanced";
 
 const gateway: McpGateway = await createMcpGateway(
   {

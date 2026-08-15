@@ -4,49 +4,53 @@ route: /guides/edge
 section: api
 order: 120
 parent: guides-index
-title: edge and conditional
-description: Connect nodes with labelled transitions and route by typed state predicates.
+title: Edge and conditional routing
+description: Connect typed nodes with observable labels and route only to a bounded set of destinations.
 keywords: [edge, conditional, route, step message, label]
 ---
 
-# edge and conditional
+# Edge and conditional routing
 
 ## Goal
 
-Make every transition observable and branching rules explicit.
+An edge describes an unconditional transition. A conditional route makes its allowed destinations explicit, which keeps the topology inspectable and every decision traceable. Use a descriptive label because the runtime emits it as a stream step.
 
 ```ts
-import { conditional, defineGraph, node } from "@langgraph-toolkit/core";
+import {
+  createRoute,
+  createState,
+  createWorkflow,
+} from "@langgraph-toolkit/core";
 
-interface State {
-  ready: boolean;
-}
-interface Input {
-  ready: boolean;
-}
-const graph = defineGraph<State, Input, State>({
-  name: "conditional-route",
-  state: { ready: false },
-  schemas: {},
-  nodes: {
-    intake: node(async ({ input }) => ({ ready: input.ready }), {
-      label: "Read input",
-    }),
-    finish: node(async () => ({}), { label: "Finish" }),
-    clarify: node(async () => ({ ready: false }), { label: "Clarify" }),
-  },
-  edges: [
-    conditional(
-      "intake",
-      state => (state.ready ? "finish" : "clarify"),
-      ["finish", "clarify"],
-      "Route by readiness"
-    ),
-    { from: "finish", to: "END", label: "Complete" },
-    { from: "clarify", to: "END", label: "Needs clarification" },
-  ],
+const state = createState({
+  question: "",
+  ready: false,
+  answer: "",
 });
-const output = await graph.run({ ready: true });
+
+const workflow = createWorkflow("conditional-route", { state })
+  .node("intake", async current => ({
+    ready: current.question.trim().length > 0,
+  }))
+  .node("answer", async current => ({
+    answer: `Answering: ${current.question}`,
+  }))
+  .node("clarify", async () => ({
+    answer: "Please provide a question first.",
+  }))
+  .start("intake")
+  .conditional(
+    "intake",
+    createRoute(
+      current => (current.ready ? "answer" : "clarify"),
+      ["answer", "clarify"],
+      "Route by question readiness"
+    )
+  )
+  .compile();
+
+const result = await workflow.invoke({ question: "What is a node?" });
+console.log(result.state.answer);
 ```
 
-Keep the label meaningful because it becomes part of the stream trace.
+Use `.edge("from", "to", "label")` for a fixed transition. Use `.conditional("from", createRoute(...))` when the destination is derived from state. The bounded `targets` list is intentional: it prevents a route function from silently creating an undeclared graph edge.

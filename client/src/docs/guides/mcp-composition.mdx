@@ -1,0 +1,86 @@
+---
+slug: guide-mcp-composition
+route: /guides/mcp-composition
+section: api
+order: 160
+parent: guides-index
+title: MCP connectors and tool-calling agents
+description: Declare one or more lazy MCP servers, inject credentials only at connection time and bind their discovered tools to a generic agent.
+keywords:
+  [
+    createMCP,
+    MCP agent,
+    MCP server,
+    streamable HTTP,
+    credentials,
+    database MCP,
+    tool discovery,
+  ]
+aliases: [MCP connector, multiple MCP servers, useStreamableHttp, useDatabase]
+---
+
+# MCP connectors and tool-calling agents
+
+## Goal
+
+MCP owns remote capability discovery and transport lifecycle. Declare every server lazily, create one connector for the named set, and then use `createMCPAgent` when a model should discover and call those tools. The same connector can serve one or many MCP servers.
+
+```ts
+import {
+  createMCP,
+  useMCPServer,
+  useStreamableHttp,
+} from "@langgraph-toolkit/mcp";
+
+const mcp = createMCP({
+  servers: {
+    catalog: useStreamableHttp("https://example.com/mcp", {
+      allowedTools: ["search_catalog"],
+      credentials: async () => ({
+        authorization: `Bearer ${process.env.CATALOG_TOKEN ?? ""}`,
+      }),
+    }),
+    reports: useMCPServer({
+      name: "reports",
+      url: "https://example.com/reports/mcp",
+      allowedTools: ["create_report"],
+    }),
+  },
+});
+
+console.log(mcp.list());
+await mcp.close();
+```
+
+The credential loader is asynchronous by design. It may read a secret from an environment variable, database, vault, tenant configuration, or another service at connection time. Keep it inside the MCP declaration rather than forcing controllers or nodes to assemble authorization headers.
+
+## Database MCP is a remote boundary
+
+`useDatabase(type, connectionString, options)` retains the database metadata and uses `options.mcpUrl` or a custom `transport` to reach the MCP server. It does not import or run a database driver inside the MCP package. For example, a read-only PostgreSQL declaration is:
+
+```ts
+import { createMCP, useDatabase } from "@langgraph-toolkit/mcp";
+
+const mcp = createMCP({
+  servers: {
+    warehouse: useDatabase("postgres", process.env.DATABASE_URL ?? "", {
+      readOnly: true,
+      mcpUrl: process.env.DATABASE_MCP_URL,
+      allowedTools: ["get_schema", "execute_query"],
+    }),
+  },
+});
+```
+
+## Public MCP surface
+
+| API                                   | Responsibility                                                                            |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `useStreamableHttp`                   | Declares a Streamable HTTP server with optional credentials and allow-lists.              |
+| `useMCPServer`                        | Declares a server from a URL or explicit transport.                                       |
+| `useDatabase`                         | Declares metadata for PostgreSQL, MySQL, MSSQL, SQLite, Redis, or MongoDB behind MCP.     |
+| `createMCP`                           | Creates one named connector for one or many declarations.                                 |
+| `createMCPAgent`                      | Combines a model, connector, optional local tools, discovery, `run`, and `stream`.        |
+| `fromMcpEnv` and `fromMcpCredentials` | Adapt environment and application credential sources to the lazy MCP credential contract. |
+
+Always call `close()` on an owned connector or MCP agent during application shutdown. Use the host adapter lifecycle hook to keep that responsibility out of individual requests.

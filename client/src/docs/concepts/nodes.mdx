@@ -4,95 +4,49 @@ route: /concepts/nodes
 section: concepts
 order: 11
 parent: concepts-index
-title: Nodes and labeled steps
-description: Define one bounded operation per node, attach typed context, and expose step labels for streamed execution traces.
-keywords: [nodes, node, step, stepLabel, state, context, tools, intent]
-aliases: [node function, labeled node, graph step]
-source: packages/core/src/defineGraph.ts, packages/core/src/types.ts
+title: Nodes, labels and typed context
+description: Model every unit of work as a small typed state transition with a stable stream label and capability boundary.
+keywords: [nodes, node, step label, tool, intent, context, state transition]
+aliases: [define node, create node, node label, step message]
+source: packages/core/src/graph-api.ts, packages/core/src/types.ts
 ---
 
-# Nodes and labeled steps
+# Nodes, labels and typed context
 
-In Langgraph-Toolkit, a node is a bounded function from typed state and typed runtime context to a partial state update. A node can emit thinking data, ask for human input, call a typed tool, detect an intent, or return a normal state patch. The graph remains framework-neutral because the node receives context from the compiled runtime rather than importing NestJS, Express, Fastify, or StruxJS.
+A node is one unit of work in a workflow, not necessarily a chat response. It can validate a document, classify an image, execute a business rule, call a tool, prepare a report, or transform data. It receives current state and a typed runtime context, then returns only the state fields it changes.
 
-## Define a node with a stream label
-
-The `node` helper accepts a `NodeFunction` followed by optional binding metadata. `stepLabel` is carried into streamed `StepDescriptor` events, so a UI can show a stable human-readable stage without inferring meaning from an internal function name.
+## Label each observable step
 
 ```ts
-import { defineGraph, edge, node, safety } from "@langgraph-toolkit/core";
-import type {
-  GraphContracts,
-  JsonObject,
-  StateSchema,
+import {
+  createNode,
+  createState,
+  createWorkflow,
 } from "@langgraph-toolkit/core";
 
-interface QueryState {
-  question: string;
-  intent: "lookup" | "unsupported";
-  answer: string;
-}
-
-interface QueryInput {
-  question: string;
-}
-
-interface QueryContracts extends GraphContracts {
-  readonly input: QueryInput;
-  readonly output: QueryState;
-  readonly interrupt: JsonObject;
-  readonly answer: string;
-  readonly thinking: string;
-  readonly toolCall: JsonObject;
-  readonly intent: "lookup" | "unsupported";
-}
-
-type QueryVariables = Record<string, string | number | boolean | null>;
-type QueryGlobal = Record<string, string | number | boolean | null>;
-
-const state: StateSchema<QueryState> = {
-  question: "",
-  intent: "lookup",
-  answer: "",
-};
-
-const detectIntent = node<
-  QueryState,
-  QueryContracts,
-  QueryVariables,
-  QueryGlobal
->(
-  (current, ctx) => {
-    ctx.think("Classifying the request", "intent-detection");
-    return {
-      intent: current.question.includes("order") ? "lookup" : "unsupported",
-    };
-  },
-  { label: "Intent detection", stepLabel: "Detect intent", risk: "read" }
-);
-
-const graph = defineGraph<
-  QueryState,
-  QueryInput,
-  QueryState,
-  QueryContracts,
-  QueryVariables,
-  QueryGlobal
->({
-  name: "labeled-query",
-  state,
-  nodes: { detectIntent },
-  entry: "detectIntent",
-  edges: [edge("detectIntent", "END", "intent classified")],
-  variables: { maxRows: 10 },
-  safety: safety(5, 10_000),
+const state = createState({
+  input: "",
+  normalized: "",
 });
 
-void graph;
+const normalize = createNode(
+  async current => ({
+    normalized: current.input.trim().toLowerCase(),
+  }),
+  { stepLabel: "Normalize input" }
+);
+
+const workflow = createWorkflow("normalize", { state })
+  .node("normalize", normalize)
+  .start("normalize")
+  .compile();
+
+const result = await workflow.invoke({ input: "  PENDING  " });
+console.log(result.state.normalized);
 ```
 
-The example uses the same public helpers as `packages/core/src/defineGraph.ts`. In a production graph, the node would return a typed `intent` value and a later conditional edge would route `lookup` to retrieval or `unsupported` to a safe response. The important boundary is that the node does not mutate global state and does not hide an untyped vendor client inside the graph definition.
+`stepLabel` is the reader-facing name emitted by the stream. Keep a node name stable and machine-oriented, while keeping its label concise and understandable to an operator. A node may receive `context` as its second argument when it needs the runtime identity, current messages, prior steps, memory, or execution context.
 
-## When a node should use context
+## Put capabilities at the boundary
 
-Use `ctx.variables` for request-scoped values such as `maxRows`, `ctx.global` for deployment context such as region, and `ctx.actor` for permission-aware behavior. Use `ctx.callTool` only with a typed `ToolDefinition`. Use `ctx.interrupt` or `ctx.ask` when execution must stop and the compiled graph must persist a checkpoint before resuming.
+Attach typed tools, intent metadata, and a gate with `createNode(...)`; place provider-specific models in Community and remote tools behind MCP. This retains the same workflow source when the host is NestJS, Express, Fastify, StruxJS, a worker, or a test harness.

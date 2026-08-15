@@ -5,74 +5,67 @@ section: learning
 order: 220
 parent: database-chat-index
 title: 03. Discover the approved schema
-description: Let the discover node inspect MCP tools and resources, then normalize schema evidence before planning a query.
+description: Let the MCP database agent discover schema evidence through the typed get_schema tool before it plans a query.
 keywords:
   [
     learning,
     database-chat,
     discovery,
     schema,
-    resources,
+    MCP,
     tools,
-    policy,
     get_schema,
-    listTools,
-    listResources,
+    permissions,
   ]
 aliases: [schema discovery, introspection, database metadata, approved schema]
-source: examples/database-chat/mcp.ts, examples/database-chat/tools.ts, examples/database-chat/nodes.ts
+source: packages/community/src/database/tools.ts, packages/community/src/database/agent.ts, examples/projects/express/src/database-chat/mcp.ts
 ---
 
 # 03. Discover the approved schema
 
 ## Purpose
 
-Discovery is a runtime step, not a prompt assumption. The MCP declaration restricts tools, the gateway exposes negotiated metadata, and `createGetSchemaTool` validates the structured result before it enters graph state.
+Schema discovery is a runtime MCP operation, not a prompt assumption. The built-in agent calls `get_schema`, normalizes the result into `McpDatabaseSchema`, applies the actor and policy boundary, and only then plans a query.
 
-## Source map
-
-- `mcp.ts` exposes the local server metadata and the `mcp://database/schema` resource.
-- `tools.ts` converts the raw `get_schema` result into `DatabaseSchema`.
-- `nodes.ts` calls the typed schema tool in the `discover` node and filters tables by permission.
-
-## Observe the MCP boundary first
+## Observe schema evidence through the typed tool
 
 ```ts
-import type { McpGateway } from "@langgraph-toolkit/mcp";
+import { createDatabaseTools } from "@langgraph-toolkit/community/database";
+import { databaseMcp } from "./mcp.js";
 
-export async function inspectDatabaseBoundary(database: McpGateway): Promise<{
-  readonly tools: readonly string[];
-  readonly resources: readonly string[];
-}> {
-  const tools = await database.listTools();
-  const resources = await database.listResources();
+const { schemaTool } = createDatabaseTools(databaseMcp, {
+  server: "database",
+  allowedTables: [],
+  maxRows: 20,
+});
 
-  return {
-    tools: tools.map(tool => tool.name),
-    resources: resources.map(resource => resource.uri),
-  };
-}
+const schema = await schemaTool.execute({});
+
+console.log({
+  dialect: schema.dialect,
+  tables: schema.tables.map(table => ({
+    name: table.name,
+    columns: table.columns.map(column => column.name),
+  })),
+});
 ```
 
-## Normalize the approved schema through the typed wrapper
+An empty `allowedTables` list means infer all tables returned by the MCP server. A deployment can provide an explicit allow-list through the agent policy when the actor must see only a subset.
+
+## Let the built-in workflow use the evidence
 
 ```ts
-import type { McpGateway } from "@langgraph-toolkit/mcp";
-import type {
-  DatabaseChatGlobal,
-  DatabaseSchema,
-} from "../../../../../../examples/database-chat/types.js";
-import { createGetSchemaTool } from "../../../../../../examples/database-chat/tools.js";
+import { createDatabaseAgent } from "@langgraph-toolkit/community/database";
+import { databaseMcp } from "./mcp.js";
 
-export async function discoverApprovedSchema(
-  database: McpGateway,
-  global: DatabaseChatGlobal
-): Promise<DatabaseSchema> {
-  const schemaTool = createGetSchemaTool(database, global);
-  return schemaTool.execute({});
-}
+const agent = await createDatabaseAgent({ mcp: databaseMcp });
+const result = await agent.run(
+  { question: "What is the refund policy?" },
+  { actor: { id: "reader-1", roles: ["reader"] } }
+);
+
+console.log({ status: result.state.status, schema: result.state.schema });
+await agent.close();
 ```
 
-The `discover` node filters the result with `state.permission.allowedTables`. Planning must stop with a typed `datasource_unavailable`, `need_clarification`, or `unauthorized` status when evidence is missing.
-
-Expected signal: the state contains schema evidence with only approved tables. Continue to [04. Plan and validate a read-only query](/learning/database-chat/04-plan-validate).
+If MCP discovery fails, the agent returns a typed `datasource_unavailable` state. If the actor has no approved table, the workflow stops without executing a query. Continue to [04. Plan and validate a read-only query](/learning/database-chat/04-plan-validate).

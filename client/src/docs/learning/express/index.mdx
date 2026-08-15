@@ -1,0 +1,36 @@
+---
+slug: learning-express-database-chat
+route: /learning/express
+section: learning
+kind: index
+order: 100
+parent: learning-index
+title: Express database-chat course
+description: Build a complete Express database-chat service by composing one reusable resource with the Express adapter, JSON endpoint and SSE stream.
+keywords: [Express, database chat, SSE, adapter, REST, streaming, course]
+aliases:
+  [Express course, Express agent, Express chat backend, build Express AI app]
+source: examples/projects/express/src/database-chat/resource.ts, examples/projects/express/src/server.ts, examples/projects/express/README.md
+---
+
+# Express database-chat course
+
+This three-module course builds the Express host around a reusable database-chat resource. The resource owns model, MCP and graph composition. Express only parses requests, mounts the adapter and owns server shutdown.
+
+| Module      | Outcome                                                 | Source of truth                  |
+| ----------- | ------------------------------------------------------- | -------------------------------- |
+| 1. Resource | Locate the database-chat resource and its typed runtime | `src/database-chat/`             |
+| 2. Host     | Mount the runtime through `createExpressAdapter`        | `src/server.ts`                  |
+| 3. Operate  | Run JSON and SSE endpoints with one thread identifier   | Project README and adapter guide |
+
+## Prerequisites
+
+Copy `.env.example` to `.env`, install project dependencies, then run `pnpm dev` from `examples/projects/express`. The development server listens on port `3511` by default.
+
+```text
+GET  /agents
+POST /agents/database-chat/run
+GET  /agents/database-chat/stream
+```
+
+Start with [module 1: compose the resource](/learning/express/01-resource). The same resource boundary appears in the other host courses, which is the intended multi-framework pattern.

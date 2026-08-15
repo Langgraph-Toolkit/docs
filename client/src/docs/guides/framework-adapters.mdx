@@ -1,0 +1,50 @@
+---
+slug: guide-framework-adapters
+route: /guides/framework-adapters
+section: api
+order: 180
+parent: guides-index
+title: Framework adapters
+description: Expose the same compiled workflow through NestJS, Express, Fastify or StruxJS while keeping graph source framework-neutral.
+keywords:
+  [NestJS, Express, Fastify, StruxJS, adapter, SSE, HTTP, createNestJSAdapter]
+aliases: [createExpressAdapter, createFastifyAdapter, createStruxJSAdapter]
+---
+
+# Framework adapters
+
+## Principle
+
+Build and compile a workflow in Core first. Each adapter owns only host integration: registration, request binding, response transport, SSE encoding, cancellation, and shutdown. Do not put controller, request, response, decorator, or framework types inside graph nodes.
+
+## NestJS resource
+
+```ts
+import { createState, createWorkflow } from "@langgraph-toolkit/core";
+import { createNestJSAdapter } from "@langgraph-toolkit/adapter-nestjs";
+
+const state = createState({ message: "", reply: "" });
+
+const graph = createWorkflow("reply", { state })
+  .node("reply", async current => ({ reply: `Received: ${current.message}` }))
+  .start("reply")
+  .compile();
+
+const nest = createNestJSAdapter(graph, { global: true });
+
+@Module({ imports: [nest.module] })
+export class AppModule {}
+```
+
+For a credential-aware resource, prefer `LangGraphModule.forRootAsync({ useFactory })`; the factory may return a runtime or a `{ runtime, close }` application resource. Controllers inject `GraphService`, bind a graph once with `service.bind(...)`, use `run(...)` for JSON responses, and use `streamSse(...)` with Nest's `@Sse()` for typed events.
+
+## Choose the matching thin adapter
+
+| Package                              | Primary factory        | Host-specific helpers                                                             |
+| ------------------------------------ | ---------------------- | --------------------------------------------------------------------------------- |
+| `@langgraph-toolkit/adapter-nestjs`  | `createNestJSAdapter`  | `LangGraphModule`, `GraphService`, `GraphHttpExceptionFilter`, `graphErrorStatus` |
+| `@langgraph-toolkit/adapter-express` | `createExpressAdapter` | `langgraphRouter`, `sseMiddleware`, `encodeStepEvent`                             |
+| `@langgraph-toolkit/adapter-fastify` | `createFastifyAdapter` | `decorateLangGraph`, `encodeStepEvent`                                            |
+| `@langgraph-toolkit/adapter-struxjs` | `createStruxJSAdapter` | `registerAgents`, `streamReply`                                                   |
+
+Every factory accepts a compiled graph, workflow builder, runtime, or registry according to its host contract and preserves the original input, output, interrupt and stream event types. Use one adapter per web host, attach the returned router, plugin, module, or resource at application startup, and close owned MCP or provider resources during the host shutdown lifecycle.

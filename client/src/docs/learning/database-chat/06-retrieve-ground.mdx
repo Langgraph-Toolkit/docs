@@ -5,7 +5,7 @@ section: learning
 order: 250
 parent: database-chat-index
 title: 06. Retrieve through MCP and ground the answer
-description: Execute only the validated query through the typed MCP tool, then persist rows, citations, query results, errors, and audit metadata.
+description: Execute the validated query through the package-owned MCP tool and inspect rows, citations, grounding, and audit metadata from the typed result.
 keywords:
   [
     learning,
@@ -20,70 +20,43 @@ keywords:
     typed tool,
   ]
 aliases: [retrieval, grounding, citations, evidence, query results, audit trail]
-source: examples/database-chat/tools.ts, examples/database-chat/nodes.ts, packages/mcp/src/index.ts
+source: packages/community/src/database/tools.ts, packages/community/src/database/agent.ts, examples/projects/express/test/database-chat.test.ts
 ---
 
 # 06. Retrieve through MCP and ground the answer
 
 ## Purpose
 
-Retrieval is the only node that executes the query. It receives a validated `DatabaseQueryPlan`, calls the typed `execute_query` tool, and stores structured evidence for `compose`.
+Retrieval is performed only after the built-in workflow has validated the plan. The package calls the typed `execute_query` tool and exposes structured evidence through the agent result. The example does not implement a local retrieve node.
 
 ## Source map
 
-- `tools.ts` validates `ExecuteQueryArgs` and normalizes the MCP result into `DatabaseQueryResult`.
-- `nodes.ts` calls the tool from `retrieve`, adds `queryResults`, `rows`, `citations`, and `audit`, and emits a typed error on failure.
-- `packages/mcp/src/index.ts` enforces the server tool allow-list before transport execution.
+- `packages/community/src/database/tools.ts` validates query arguments and normalizes the MCP result into `McpDatabaseQueryResult`.
+- `packages/community/src/database/agent.ts` calls the tool from the built-in retrieve step, adds rows, citations, and audit state, and emits a typed error on failure.
+- The MCP connector enforces the server tool allow-list before transport execution.
 
 ## Create and call the real typed tool
 
 ```ts
-import type { McpGateway } from "@langgraph-toolkit/mcp";
-import { createExecuteQueryTool } from "../../../../../../examples/database-chat/tools.js";
-import type {
-  DatabaseChatGlobal,
-  DatabaseChatState,
-  DatabaseQueryResult,
-} from "../../../../../../examples/database-chat/types.js";
+import { createDatabaseAgent } from "@langgraph-toolkit/community/database";
+import { databaseMcp } from "./mcp.js";
 
-export async function retrieveValidatedRows(
-  database: McpGateway,
-  global: DatabaseChatGlobal,
-  state: DatabaseChatState
-): Promise<DatabaseQueryResult> {
-  if (state.plan === undefined || state.validation?.allowed !== true) {
-    throw new Error("A validated query plan is required before retrieval");
-  }
-
-  const executeQueryTool = createExecuteQueryTool(database, global);
-  return executeQueryTool.execute({
-    queryId: state.plan.queryId,
-    query: state.question,
-    table: state.plan.table,
-    limit: global.maxRows,
-    sql: state.validation.normalizedSql,
-  });
-}
-```
-
-## Convert rows into grounded answer evidence
-
-```ts
-const result = await retrieveValidatedRows(database, global, state);
-const citations = result.rows.map(
-  row => `${result.datasource}:${result.queryId}:${row.id}`
+const agent = await createDatabaseAgent({ mcp: databaseMcp });
+const result = await agent.run(
+  { question: "What is the refund policy?" },
+  { actor: { id: "reader-1", roles: ["reader"] } }
 );
-const groundedText =
-  result.rows.length === 0
-    ? "I could not find an approved database record for that question."
-    : result.rows.map(row => `${row.title}: ${row.body}`).join(" ");
 
 console.log({
-  groundedText,
-  citations,
-  rowCount: result.rowCount,
-  truncated: result.truncated,
+  groundedText: result.output?.text,
+  citations: result.output?.citations,
+  rowCount: result.output?.rowCount,
+  rows: result.state.rows,
+  queryResult: result.state.queryResult,
+  audit: result.state.audit,
 });
+
+await agent.close();
 ```
 
 Expected signal: the final answer can be traced to structured rows and citations. If the MCP call fails, the graph produces `datasource_unavailable` and does not invent a result. Continue to [07. Pause for typed human approval](/learning/database-chat/07-approval).

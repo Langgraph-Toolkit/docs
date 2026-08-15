@@ -25,6 +25,17 @@ const patchArtifactPatterns = [
   /(?:manus-webdev:|suggested_action:)/,
   /^\s*@@(?:\s|$)/m,
 ];
+const staleApiPatterns = [
+  [/[.]?compileGraph\s*\(/, "compileGraph is not a public API; use buildGraph"],
+  [
+    /\b(?:field|reducedField)\s*\(/,
+    "field helpers are not public; use defineState values",
+  ],
+  [
+    /\bresult\.answer\b/,
+    "RunResult values are exposed through result.state or result.output",
+  ],
+];
 
 async function collectMdxFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -77,7 +88,7 @@ function sourcePathExists(sourcePath) {
     }
   }
   return sourceRoots.some(root =>
-    candidates.some(candidate => existsSync(path.resolve(root, candidate))),
+    candidates.some(candidate => existsSync(path.resolve(root, candidate)))
   );
 }
 
@@ -178,6 +189,16 @@ function validateDocument(filePath, source, knownRoutes, knownSlugs) {
       const lineNumber = source.slice(0, match.index ?? 0).split("\n").length;
       errors.push(
         `patch/tool artifact ${JSON.stringify(match[0])} at line ${lineNumber}`
+      );
+    }
+  }
+
+  for (const [pattern, message] of staleApiPatterns) {
+    const match = source.match(pattern);
+    if (match) {
+      const lineNumber = source.slice(0, match.index ?? 0).split("\n").length;
+      errors.push(
+        `stale API ${JSON.stringify(match[0])} at line ${lineNumber}: ${message}`
       );
     }
   }

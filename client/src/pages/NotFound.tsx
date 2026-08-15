@@ -1,49 +1,88 @@
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle, Home } from "lucide-react";
-import { useLocation } from "wouter";
+// Style reminder: Signal Archive lost-record state. Use archive framing, trace metadata,
+// condensed technical hierarchy, verdigris navigation, and orange only for risk signals.
+import { ArrowLeft, ArrowUpRight, FileWarning } from "lucide-react";
+import { Link, useLocation } from "wouter";
 
 export default function NotFound() {
-  const [, setLocation] = useLocation();
-
-  const handleGoHome = () => {
-    setLocation("/");
-  };
+  const [location] = useLocation();
+  const requestedPath = location.split("?")[0]?.split("#")[0] || "/";
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
-      <Card className="w-full max-w-lg mx-4 shadow-lg border-0 bg-white/80 backdrop-blur-sm">
-        <CardContent className="pt-8 pb-8 text-center">
-          <div className="flex justify-center mb-6">
-            <div className="relative">
-              <div className="absolute inset-0 bg-red-100 rounded-full animate-pulse" />
-              <AlertCircle className="relative h-16 w-16 text-red-500" />
+    <main className="relative min-h-[calc(100vh-68px)] overflow-hidden bg-[#eef4f1] px-5 py-12 md:px-10 md:py-20 xl:px-20">
+      <div className="archive-grid pointer-events-none absolute inset-0 opacity-40" />
+      <div className="relative mx-auto max-w-[980px] border border-[#cbdad7] bg-[#f4f7f5] shadow-[8px_8px_0_#d5e1df]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#cbdad7] px-5 py-4 md:px-7">
+          <span className="section-kicker text-[#0e7c70]">
+            TRACE MAP / LOST RECORD
+          </span>
+          <span className="docs-mono text-[10px] text-[#819496]">
+            ERR / 404 / UNRESOLVED
+          </span>
+        </div>
+
+        <div className="grid md:grid-cols-[.72fr_1.28fr]">
+          <aside className="border-b border-[#cbdad7] bg-[#e8f3f0] p-5 md:border-b-0 md:border-r md:p-7">
+            <div className="mb-10 flex items-center justify-between">
+              <span className="docs-mono text-[11px] font-semibold text-[#d86b39]">
+                RISK SIGNAL
+              </span>
+              <FileWarning
+                size={19}
+                className="text-[#d86b39]"
+                aria-hidden="true"
+              />
             </div>
-          </div>
+            <div className="border-l-2 border-[#0e7c70] pl-4">
+              <div className="section-kicker text-[#819496]">
+                REQUESTED PATH
+              </div>
+              <code className="mt-2 block break-all font-mono text-[11px] leading-5 text-[#53676c]">
+                {requestedPath}
+              </code>
+            </div>
+            <div className="mt-8 border-t border-[#cbdad7] pt-4">
+              <div className="section-kicker text-[#819496]">INDEX STATUS</div>
+              <p className="mt-2 text-xs leading-5 text-[#64797b]">
+                No MDX record resolved this route. The indexed archive is still
+                available.
+              </p>
+            </div>
+          </aside>
 
-          <h1 className="text-4xl font-bold text-slate-900 mb-2">404</h1>
-
-          <h2 className="text-xl font-semibold text-slate-700 mb-4">
-            Page Not Found
-          </h2>
-
-          <p className="text-slate-600 mb-8 leading-relaxed">
-            Sorry, the page you are looking for doesn't exist.
-            <br />
-            It may have been moved or deleted.
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Button
-              onClick={handleGoHome}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg"
-            >
-              <Home className="w-4 h-4 mr-2" />
-              Go Home
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+          <section className="p-6 md:p-10 xl:p-14">
+            <div className="section-kicker mb-4 text-[#0e7c70]">
+              ARCHIVE / TRACE BREAK
+            </div>
+            <h1 className="docs-display max-w-[620px] text-5xl font-semibold leading-[.9] tracking-[-.045em] text-[#14242d] md:text-7xl">
+              Record not found.
+            </h1>
+            <p className="mt-7 max-w-[580px] text-base leading-7 text-[#53676c]">
+              This route did not resolve to an indexed document. Return to the
+              archive index or continue through the learning path to find the
+              intended signal.
+            </p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 bg-[#0e7c70] px-5 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5"
+              >
+                <ArrowLeft size={15} aria-hidden="true" />
+                Open guide index
+              </Link>
+              <Link
+                href="/learning"
+                className="inline-flex items-center gap-2 border border-[#9bbfba] px-5 py-3 text-sm font-semibold text-[#14242d] transition-colors hover:border-[#0e7c70] hover:text-[#0e7c70]"
+              >
+                Continue learning
+                <ArrowUpRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="mt-12 border-t border-[#d5e1df] pt-4 docs-mono text-[10px] uppercase tracking-[.12em] text-[#819496]">
+              TRACE / route lookup / no record emitted
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
   );
 }

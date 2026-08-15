@@ -1,0 +1,38 @@
+---
+slug: learning-express-http-stream
+route: /learning/express/02-http-stream
+section: learning
+order: 102
+parent: learning-express-database-chat
+title: Express module 2: mount JSON and SSE
+description: Mount a reusable runtime with createExpressAdapter and retain one thin Express server boundary.
+keywords: [Express, createExpressAdapter, SSE, stream, agents endpoint]
+aliases: [Express SSE, Express run endpoint, Express adapter]
+source: examples/projects/express/src/server.ts, packages/adapter-express/src/index.ts
+---
+
+# Express module 2: mount JSON and SSE
+
+The entire host integration is intentionally small. `createExpressAdapter` owns the route contract and streaming translation, while Express owns JSON parsing, middleware ordering and process shutdown.
+
+```ts
+import "dotenv/config";
+import express from "express";
+import { createExpressAdapter } from "@langgraph-toolkit/adapter-express";
+import { createDbResource } from "./database-chat/resource.js";
+
+const resource = await createDbResource();
+const adapter = createExpressAdapter(resource.runtime, {
+  path: "/agents/:name",
+  apiKey: process.env.DATABASE_CHAT_API_KEY || undefined,
+});
+const app = express();
+app.use(express.json());
+app.use(adapter.middleware);
+app.use(adapter.router);
+app.listen(Number(process.env.PORT ?? 3511));
+```
+
+Use `POST /agents/database-chat/run` for a completed response and `GET /agents/database-chat/stream` for progressive events. Supply a stable `threadId` in the input when conversation continuity or interrupt resume matters.
+
+Continue with [MCP composition](/guides/mcp-composition), or compare [the Fastify course](/learning/fastify) to see the same resource mounted through a plugin.

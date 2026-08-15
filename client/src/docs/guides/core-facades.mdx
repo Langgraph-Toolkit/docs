@@ -1,0 +1,134 @@
+---
+slug: guide-core-facades
+route: /guides/core-facades
+section: api
+order: 155
+parent: guides-index
+title: Core model, agent and capability facades
+description: Use Core's small framework-neutral facades for models, agents, tools, memory and runtime controls without adding host-specific configuration.
+keywords:
+  [
+    createModel,
+    embedding,
+    speech,
+    createAgent,
+    createSupervisor,
+    memory,
+    tool registry,
+    guardrails,
+    observability,
+  ]
+aliases: [model api, agent api, tools, runtime capabilities]
+---
+
+# Core model, agent and capability facades
+
+## Principle
+
+Core provides stable, provider-neutral contracts. It owns state, graph execution, node and edge topology, streaming, interrupt, model facades, agent primitives, tools, and execution controls. It does not own a provider SDK, an MCP transport, a database driver, or a web framework.
+
+## Models: chat, embeddings and speech
+
+Use `createModel` for a normalized chat model. Use the embedding and speech factories when the application already has a provider implementation to inject. This keeps the workflow portable without concealing vendor credentials in graph code.
+
+```ts
+import {
+  createEmbeddingModel,
+  createModel,
+  createSpeechModel,
+  modelUsage,
+} from "@langgraph-toolkit/core";
+
+const model = createModel({
+  config: {
+    driver: "mock",
+    model: "reviewer",
+    mockResponse: "Approved.",
+  },
+});
+
+const response = await model.generate({
+  messages: [{ role: "user", content: "Review this change." }],
+  temperature: 0,
+});
+
+const embedding = createEmbeddingModel({
+  name: "application-embedding",
+  embed: async input => ({
+    model: "application-embedding",
+    vectors: Array.isArray(input) ? input.map(() => [0.1, 0.2]) : [[0.1, 0.2]],
+  }),
+});
+
+const speech = createSpeechModel({
+  transcribe: async () => ({ text: "transcript", language: "en" }),
+  synthesize: async () => ({ data: new Uint8Array(), mimeType: "audio/wav" }),
+});
+
+console.log(modelUsage(response.usage));
+console.log(await embedding.embed("query"));
+console.log(await speech.transcribe({ data: new Uint8Array() }));
+```
+
+## Agents, coordination and scoped state
+
+`createAgent` wraps a compiled graph or an injected `run` implementation. `createSupervisor` produces explicit task assignments for multiple agents. `createAgentBus` publishes typed messages only when agents must communicate asynchronously. `createMemory` and `createContextManager` provide process-local state for a workflow or agent scope, with no framework dependency.
+
+| Factory                | Use it when                                                  | Do not use it for                           |
+| ---------------------- | ------------------------------------------------------------ | ------------------------------------------- |
+| `createAgent`          | One typed input to output resource needs `run` and `stream`. | Replacing a graph topology.                 |
+| `createSupervisor`     | A policy must assign typed tasks to named agents.            | Classifying text with a regular expression. |
+| `createAgentBus`       | Independent resources require topic-based messages.          | Hidden shared mutable state.                |
+| `createMemory`         | Local memory is sufficient for a run, worker, or test.       | Durable checkpointing.                      |
+| `createContextManager` | A single runtime scope needs a JSON-safe context snapshot.   | Global process configuration.               |
+
+## Tools and execution controls
+
+`createTool` defines one typed callable tool; `createToolRegistry` registers, sequences, parallelizes, and optionally requires approval for those tools. The remaining Core capability factories are opt-in facades: `createReasoning`, `createReflection`, `createGuardrails`, `createReliability`, `createCache`, `createStreaming`, `createObservability`, and `createEvaluation`. Configure only the capability that a workflow genuinely needs, then attach its domain semantics at the node or workflow boundary.
+
+The [API reference](/guides/api-reference) lists the exact input and output contract for each factory. Use Community for provider and retrieval defaults, MCP for remote tools, adapter-checkpointers for durable state, and a framework adapter to expose an HTTP or SSE transport.
+
+## Factory contracts at a glance
+
+Use this table when you know the function name but need to decide whether it belongs in the current resource. The durable or networked implementation remains an application concern unless the factory explicitly owns it.
+
+| Factory group                                                                                                        | Creates                                       | Call next                                         | Important boundary                                                   |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------- |
+| `createModel`, `createEmbeddingModel`, `createSpeechModel`                                                           | Normalized model contracts                    | `generate`, `embed`, `transcribe` or `synthesize` | Inject provider behavior or use Community provider inference.        |
+| `createAgent`                                                                                                        | A typed `run` and `stream` resource           | `agent.run(input)`                                | Wrap a compiled graph or explicit implementation, not topology.      |
+| `createSupervisor`, `createAgentBus`                                                                                 | Agent coordination                            | `plan`, `assign`, `publish`, `subscribe`          | Supervisor assigns bounded tasks; bus is in-process messaging.       |
+| `createMemory`, `createContextManager`                                                                               | Scoped process-local state                    | `remember`, `recall`, `snapshot`                  | Use a checkpointer for durable workflow recovery.                    |
+| `createTool`, `createToolRegistry`                                                                                   | Typed tool definitions and execution registry | Register and invoke a tool                        | Use MCP for remote tool discovery and transport.                     |
+| `createReasoning`, `createReflection`                                                                                | Opt-in reasoning and review helpers           | Attach at a node or capability boundary           | Do not treat them as model-provider configuration.                   |
+| `createGuardrails`, `createReliability`, `createCache`, `createStreaming`, `createObservability`, `createEvaluation` | Optional execution controls                   | Configure only the relevant capability            | Keep business authorization and retention policy in the application. |
+
+## Wrap a graph as a reusable agent
+
+Use `createAgent` after the graph is runnable when another package or host needs one typed `run` and `stream` interface. This is useful for a worker, CLI or HTTP adapter that should not know graph topology.
+
+```ts
+import {
+  createAgent,
+  createState,
+  createWorkflow,
+} from "@langgraph-toolkit/core";
+
+type PromptInput = { prompt: string };
+type PromptOutput = { answer: string };
+
+const graph = createWorkflow("prompt-resource", {
+  state: createState({ prompt: "", answer: "" }),
+})
+  .node("respond", async state => ({ answer: `Received: ${state.prompt}` }))
+  .start("respond")
+  .build();
+
+const agent = createAgent<PromptInput, PromptOutput>({
+  name: "prompt-resource",
+  graph,
+});
+const result = await agent.run({ prompt: "Hello" });
+console.log(result.output.answer);
+```
+
+For executable workflow controls, continue with [advanced graph definition](/guides/define-graph). For a workload-level composition choice, browse [use cases](/use-cases).

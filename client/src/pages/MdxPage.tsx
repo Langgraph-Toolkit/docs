@@ -1,4 +1,5 @@
 // Style direction: Signal Archive. Present documentation as a traceable editorial record with visible source mapping, calm contrast, and direct navigation.
+// Signal Archive: MDX headings become indexed records with trace dividers; code remains the primary artifact and orange stays reserved for risk states.
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { CodeBlock, DocsPager } from "@/components/docs/DocsPrimitives";
@@ -124,6 +125,7 @@ function MdxBody({ body, source }: { body: string; source?: string }) {
   let language = "text";
   let inCode = false;
   let codeIndex = 0;
+  let sectionIndex = 0;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     if (line.startsWith("```")) {
@@ -181,16 +183,25 @@ function MdxBody({ body, source }: { body: string; source?: string }) {
           {inline(line.slice(2))}
         </h1>
       );
-    else if (line.startsWith("## "))
+    else if (line.startsWith("## ")) {
+      sectionIndex += 1;
       nodes.push(
-        <h2
-          key={index}
-          className="docs-display mt-10 border-t border-[#d5e1df] pt-6 text-2xl font-semibold text-[#14242d]"
-        >
-          {inline(line.slice(3))}
-        </h2>
+        <div key={index} className="mt-10 border-t border-[#d5e1df] pt-5">
+          <div className="mb-2 flex items-center gap-2">
+            <span className="docs-mono text-[10px] uppercase tracking-[.12em] text-[#0e7c70]">
+              REC-{String(sectionIndex).padStart(2, "0")} / SECTION
+            </span>
+            <span className="h-px flex-1 bg-[#d5e1df]" />
+            <span className="docs-mono text-[9px] uppercase tracking-[.1em] text-[#819496]">
+              source mapped
+            </span>
+          </div>
+          <h2 className="docs-display text-2xl font-semibold text-[#14242d]">
+            {inline(line.slice(3))}
+          </h2>
+        </div>
       );
-    else if (line.startsWith("### "))
+    } else if (line.startsWith("### "))
       nodes.push(
         <h3 key={index} className="mt-7 text-lg font-semibold text-[#14242d]">
           {inline(line.slice(4))}

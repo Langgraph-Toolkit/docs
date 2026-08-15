@@ -1,0 +1,71 @@
+---
+slug: use-case-background-tasks
+route: /use-cases/background-tasks
+section: use-cases
+order: 71
+parent: use-cases-index
+title: Background tasks and durable jobs
+description: Build a typed, resumable background workflow for reports, enrichment, imports or scheduled maintenance without tying graph logic to an HTTP host.
+keywords:
+  [
+    background task,
+    worker,
+    job,
+    queue,
+    scheduled workflow,
+    durable job,
+    batch processing,
+  ]
+aliases: [async job, cron workflow, worker task, long running task, batch job]
+source: packages/core/src/graph-api.ts, packages/core/src/queue.ts, examples/projects/canonical-workflow/src/index.ts
+---
+
+# Background tasks and durable jobs
+
+Use a workflow when a job has several recoverable state transitions, not merely because it runs away from HTTP. A report, import, enrichment pass or scheduled maintenance task is a graph when it benefits from typed state, labeled steps, checkpoints, retry policy and a final output. The worker, cron service or queue only decides **when** to invoke it.
+
+## Start with a host-neutral workflow
+
+The minimal resource has no queue dependency. It can run in a CLI now and be handed to a worker later without changing the graph.
+
+```ts
+import { createState, createWorkflow } from "@langgraph-toolkit/core";
+
+const report = createWorkflow("weekly-report", {
+  state: createState({ period: "", report: "" }),
+})
+  .node("collect", async state => ({
+    report: `Collected inputs for ${state.period}.`,
+  }))
+  .node("publish", async state => ({
+    report: `${state.report} Published.`,
+  }))
+  .edge("collect", "publish", "inputs-collected")
+  .start("collect")
+  .checkpoint()
+  .retry({ maxAttempts: 3 })
+  .build();
+
+const result = await report.invoke(
+  { period: "2026-W34" },
+  { threadId: "report-2026-W34" }
+);
+console.log(result.output);
+```
+
+## Add scheduling outside the graph
+
+Invoke the same compiled graph from a worker or scheduler, passing one deterministic `threadId` per business job. Use a queue adapter only when delivery, delayed execution, concurrency or retries must be owned by queue infrastructure. Keep the graph focused on business state transitions, and keep queue configuration at the host boundary.
+
+| Concern          | Graph responsibility               | Host or queue responsibility       |
+| ---------------- | ---------------------------------- | ---------------------------------- |
+| Input and output | Typed job payload and final result | Deserialize trigger payload        |
+| Progress         | Step labels and stream events      | Publish logs or job status         |
+| Recovery         | Checkpoint and `resume` lifecycle  | Retry delivery and schedule policy |
+| Concurrency      | Deterministic state per thread     | Worker count and queue limits      |
+
+## When to choose another pattern
+
+Use a plain function for a single idempotent operation. Use a queue consumer without a graph for purely transport-level work. Choose a workflow when retries, review gates, fan-out, external tools or durable recovery form part of the business operation.
+
+Next, read [classification and routing](/use-cases/classification-routing) when a job must choose a bounded branch, or [checkpointing](/guides/checkpoint) when recovery must survive process restart.

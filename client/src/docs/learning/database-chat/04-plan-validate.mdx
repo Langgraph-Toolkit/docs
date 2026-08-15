@@ -5,99 +5,59 @@ section: learning
 order: 230
 parent: database-chat-index
 title: 04. Plan and validate a read-only query
-description: Convert intent and schema evidence into a bounded query plan, then apply table, column, tenant, read-only, and cost policy.
+description: Configure only deployment-specific policy overrides while the MCP agent creates and validates bounded query plans internally.
 keywords:
   [
-    learning,
     database-chat,
     query plan,
-    SQL validation,
+    SQL safety,
     tenant,
     cost control,
     allowed columns,
-    parameters,
     policy,
+    MCP,
   ]
-aliases: [query planning, SQL safety, read only, token budget, query budget]
-source: examples/database-chat/types.ts, examples/database-chat/nodes.ts, examples/database-chat/config.ts
+aliases:
+  [query planning, SQL safety, read only, query budget, policy validation]
+source: packages/community/src/database/agent.ts, packages/community/src/database/tools.ts, examples/projects/express/src/database-chat/resource.ts
 ---
 
 # 04. Plan and validate a read-only query
 
 ## Purpose
 
-Planning proposes. Validation decides. Keeping these nodes separate makes policy failures observable, repairable, and auditable.
+Planning proposes and validation decides, but application code should not have to implement either step for the standard database workflow. The MCP agent builds a bounded read-only plan from schema evidence and applies table, column, sensitive-data, tenant, and cost policy before calling `execute_query`.
 
-## Source map
-
-- `types.ts` defines `DatabaseQueryPlan` and `SqlValidation`.
-- `config.ts` supplies `allowedTables`, `allowedColumns`, `maxRows`, `maxQueryCost`, and `maxRepairAttempts`.
-- `nodes.ts` creates the plan in `plan` and calculates the validation result in `validationFor`.
-
-## Build a complete bounded plan
+## Override only deployment-specific policy
 
 ```ts
-import type { DatabaseQueryPlan } from "../../../../../../examples/database-chat/types.js";
+import { createDatabaseAgent } from "@langgraph-toolkit/community/database";
+import { databaseMcp } from "./mcp.js";
 
-const plan: DatabaseQueryPlan = {
-  queryId: "run-01:query-1",
-  table: "documents",
-  question: "Which approved records changed this week?",
-  sql: "SELECT id, title, body FROM documents WHERE title LIKE :query LIMIT :limit",
-  parameters: { query: "approved", limit: 5 },
-  expectedColumns: ["id", "title", "body"],
-  datasource: "database",
-  dialect: "memory",
-  goal: "Return grounded records relevant to the question",
-  requiredInputs: ["approved_schema", "permission_context"],
-  steps: [
-    {
-      id: "run-01:query-1",
-      kind: "query",
-      description: "Execute the bounded read-only query",
-      dependsOn: [],
-      datasource: "database",
-      status: "ready",
-    },
-  ],
-  repairAttempt: 0,
-};
+const agent = await createDatabaseAgent({
+  mcp: databaseMcp,
+  policy: {
+    allowedTables: ["documents"],
+    allowedColumns: ["id", "table", "title", "body", "metadata"],
+    sensitiveColumns: ["internal_notes"],
+    maxRows: 5,
+    maxQueryCost: 10,
+    maxRepairAttempts: 1,
+  },
+});
+
+const result = await agent.run(
+  { question: "Which approved documents are available?" },
+  { actor: { id: "reader-1", roles: ["reader"] } }
+);
+
+console.log({
+  plan: result.state.plan,
+  validation: result.state.validation,
+  answer: result.output,
+});
+
+await agent.close();
 ```
 
-## Validate policy independently from planning
-
-```ts
-import type {
-  DatabaseQueryPlan,
-  SqlValidation,
-} from "../../../../../../examples/database-chat/types.js";
-
-function validateReadOnlyPlan(candidate: DatabaseQueryPlan): SqlValidation {
-  const reasons: string[] = [];
-  if (!/^select\s/i.test(candidate.sql))
-    reasons.push("Only SELECT statements are allowed");
-  if (
-    /\b(insert|update|delete|drop|alter|truncate|grant|revoke|create)\b/i.test(
-      candidate.sql
-    )
-  ) {
-    reasons.push("Mutation keywords are not allowed");
-  }
-  if (candidate.table !== "documents") reasons.push("Table is not allowed");
-
-  return {
-    allowed: reasons.length === 0,
-    normalizedSql: candidate.sql.trim().replace(/\s+/g, " "),
-    reasons,
-    policyDecision: reasons.length === 0 ? "allow" : "deny",
-    estimatedCost: Math.max(1, Math.ceil(candidate.sql.length / 180)),
-    allowedColumns: candidate.expectedColumns,
-    tenantPredicatePresent: true,
-  };
-}
-
-const validation = validateReadOnlyPlan(plan);
-console.log({ queryId: plan.queryId, validation });
-```
-
-Writes, unknown tables, sensitive columns, missing tenant predicates, or excessive estimated cost become bounded repair or typed denial. Continue to [05. Repair with a bounded convergence rule](/learning/database-chat/05-repair).
+All fields in `policy` are optional. Omitted values are inferred from the MCP schema or safe package defaults. Mutation keywords, unknown tables, sensitive columns, excessive cost, and missing permission context become typed policy decisions rather than unchecked database calls. Continue to [05. Repair rejected plans without an infinite loop](/learning/database-chat/05-repair).

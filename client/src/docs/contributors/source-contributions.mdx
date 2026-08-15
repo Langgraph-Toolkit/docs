@@ -1,0 +1,32 @@
+---
+slug: contributor-source-contributions
+route: /contributors/source-contributions
+section: contributors
+order: 91
+parent: contributors-index
+title: Contribute a package, provider, adapter or example
+description: Extend Langgraph-Toolkit without collapsing package boundaries: identify ownership, add public contracts, map docs and ship one runnable example.
+keywords: [contribute source, package, provider, adapter, example, public API, contribution]
+aliases: [add provider, add adapter, add package, create example, source contribution]
+source: packages/core/src/index.ts, packages/community/src/index.ts, packages/mcp/src/index.ts, examples/README.md
+---
+
+# Contribute a package, provider, adapter or example
+
+Choose ownership before writing implementation. A contribution succeeds when an application can discover **why** it belongs in one package, import it from a public entrypoint, find a minimal usage record and inspect a runnable example without reading internal source files.
+
+| Contribution                                                        | Primary home                   | Keep out of it                                    |
+| ------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------- |
+| State, graph topology, typed execution primitives                   | Core                           | Provider SDKs, database drivers and HTTP concerns |
+| Remote tool transport, server discovery and credential declarations | MCP                            | SQL business policy or chat-only agent state      |
+| Provider adapters, RAG defaults and reusable optional presets       | Community                      | Framework controller lifecycle                    |
+| Durable checkpoint implementation                                   | adapter-checkpointers          | Graph topology and application policy             |
+| Request lifecycle and route/module/plugin binding                   | The matching framework adapter | Provider or MCP transport implementation          |
+
+## Contribution sequence
+
+Begin with a narrow public contract and type-level documentation. Add the implementation behind the intended root or explicit subpath export. Add a focused test around the contract, then add a complete example only when the capability needs host lifecycle. Finally, add an MDX guide with a source mapping, search aliases and an adjacent-page link.
+
+Avoid exporting source helpers merely because an example needs them. Prefer a small facade that explains ownership and lets every host use the same contract.
+
+Read [add an MDX page](/contributors/adding-an-mdx-page) for the documentation record and [package boundaries](/troubleshooting/package-boundaries) before choosing a package.
