@@ -90,27 +90,36 @@ console.log(result.state.answer);
 
 ## Fluent workflow controls
 
-Both `createWorkflow` and `createGraph` expose the same 20 fluent controls. Configuration objects are the canonical form; simple shorthand overloads are accepted only where the meaning is unambiguous.
+Both `createWorkflow` and `createGraph` expose the same fluent controls. Controls fall into two classes: **live** controls lower into real topology or runtime behavior, and **planned** controls fail fast at build time with a `GraphDefinitionError` that names the supported alternative.
+
+**Live controls — lower to topology or runtime:**
 
 | Fluent control               | Purpose                                                                                           |
 | ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| `.reflect()`                 | Evaluate a candidate result before the workflow continues.                                        |
-| `.plan()` and `.replan()`    | Create or revise a work plan.                                                                     |
-| `.route()`                   | Select a destination with zero-config classification or a custom classifier.                      |
-| `.map()`                     | Fan out collection work, inferring output when possible or accepting `into`.                      |
-| `.reduce()`                  | Combine branch values into one state field.                                                       |
-| `.parallel()`                | Run named static branches concurrently.                                                           |
+| `.route(routes, { field })`  | Select a destination from a declared state field; the selector field is required.                 |
+| `.plan()`                    | Record a declarative `PlanSpec` (model tier + target field) consumed by the executor.             |
+| `.map()` / `.reduce()`       | Fan out collection work or combine branch values over a declared state field.                     |
+| `.parallel()`                | Register named branches, emit fan-out + convergence edges, and add a join barrier (barrier-correct with sequential interleaving; true concurrency is tracked separately). |
 | `.join()`                    | Create a barrier for explicit upstream nodes or a target shorthand.                               |
 | `.retry()` and `.fallback()` | Retry a protected node with bounded backoff, or route a failed node to an explicit recovery node. |
 | `.guard()` and `.approval()` | Deny execution before selected nodes or request a typed human decision.                           |
 | `.interrupt()`               | Declare before or after pause boundaries and resume later.                                        |
-| `.subgraph()`                | Attach a compiled workflow as a reusable node.                                                    |
-| `.transaction()`             | Roll back state, checkpoint, and compensable side effects.                                        |
-| `.rag()`                     | Attach a generic retrieval capability or Community-backed RAG configuration.                      |
-| `.supervisor()`              | Delegate work through an LLM supervisor or a custom routing callback.                             |
-| `.evaluate()`                | Evaluate a completed run with an injected or in-memory default.                                   |
-| `.remember()`                | Read memory before execution and persist memory after execution.                                  |
+| `.subgraph(name, graph)`     | Attach a compiled workflow as a reusable node.                                                    |
 | `.checkpoint()`              | Bridge workflow execution to a checkpointer adapter.                                              |
+
+**Planned controls — throw `GraphDefinitionError` with the supported alternative:**
+
+| Fluent control             | Suggested alternative                                          |
+| -------------------------- | -------------------------------------------------------------- |
+| `.rag()`                   | `.subgraph()` to compose a retrieval pipeline                  |
+| `.supervisor()`            | `.conditional()` + `.join()` to orchestrate agents             |
+| `.reflect()`               | A critique node with `.guard()` or `.loop()`                   |
+| `.replan()`                | `.plan()` with `.loop()`                                       |
+| `.evaluate()`              | A scoring node directly                                        |
+| `.remember()`              | `.checkpoint()` for state persistence                          |
+| `.transaction()`           | `.checkpoint()` for rollback support                           |
+| `.subgraph()` without a graph | `.subgraph(name, graph)` with a compiled graph              |
+| `.map()` / `.reduce()` object form | `.map(field, nodeName)` / `.reduce(field, reducer)`    |
 
 ```ts
 const compiled = createWorkflow("review", { state })

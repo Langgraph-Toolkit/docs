@@ -68,6 +68,6 @@ console.log(result.state.answer);
 
 ## Add infrastructure deliberately
 
-Compile and invoke a workflow in Core first. Then attach the narrowest capability needed by the use case: `.checkpoint()` for resumable execution, `.rag()` for retrieval, `.guard()` or `.approval()` for policy and human review, and `.interrupt()` for a typed pause and `resume(threadId, response)` lifecycle. These fluent controls preserve the same source for a CLI, worker, Express, Fastify, NestJS, or StruxJS host.
+Compile and invoke a workflow in Core first. Then attach the narrowest capability needed by the use case: `.checkpoint()` for resumable execution, `.subgraph()` to compose a retrieval pipeline, `.guard()` or `.approval()` for policy and human review, and `.interrupt()` for a typed pause and `resume(threadId, response)` lifecycle. These fluent controls preserve the same source for a CLI, worker, Express, Fastify, NestJS, or StruxJS host.
 
 When exact topology matters, open the [graph control guide](/guides/define-graph) and use `createGraph`. When maintaining an existing DSL graph, import its compatibility symbols explicitly from `@langgraph-toolkit/core/legacy`; legacy symbols are intentionally absent from the Core root entrypoint.

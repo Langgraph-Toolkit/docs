@@ -34,7 +34,7 @@ Classification is a workflow concern when the result determines a downstream res
 
 ## Make destinations explicit
 
-The fluent `.route()` capability records the allowed destinations as a static route map. That keeps the graph auditable even when the upstream classifier is model-backed.
+The fluent `.route()` capability records the allowed destinations as a static route map keyed on a declared state field. That keeps the graph auditable even when the upstream classifier is model-backed.
 
 ```ts
 import { createState, createWorkflow } from "@langgraph-toolkit/core";
@@ -47,7 +47,8 @@ const triage = createWorkflow("support-triage", {
   }))
   .node("billing", async () => ({ answer: "Billing specialist selected." }))
   .node("support", async () => ({ answer: "Support specialist selected." }))
-  .route({ billing: "billing", support: "support" })
+  .start("classify")
+  .route({ billing: "billing", support: "support" }, { field: "intent" })
   .build();
 ```
 
